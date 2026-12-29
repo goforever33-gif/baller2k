@@ -16,7 +16,7 @@
     const on = this.iceOn && this.M, S = this.st, k = on && SOFT[e.k]; if (k) { S.puff = () => { }; try { ev.call(this, e, me); } finally { delete S.puff; } } else ev.call(this, e, me);
     if (!on) return; const b = this.M.ball, F = this.bf, p = this.M.p[e.p];
     if (e.k === 'rim' || e.k === 'board') F.impact(e.k, clamp(e.v || 0, 0, 1), b); else if (e.k === 'shot') { F.shot(e.q === 0 ? 2 : e.q === 1 ? 1 : 0, b.x, b.y, b.z); this.pfS = e.q === 0; this.trail = 0; } else if (e.k === 'pass') F.pass(b.x, b.y, b.z); else if (e.k === 'swish') F.swish(e.clean, this.pfS); else if (e.k === 'block') F.block(b);
-    else if (e.k === 'dunk') { const ult = p && ULT(this.M, p), k = ult ? 'ult' : e.oop || e.style >= 7 ? 'skill' : 'dunk'; F.dunk(k, b); if (!this.calm && k === 'dunk') this.shk = Math.min(this.shk, 1); }
+    else if (e.k === 'dunk') { const ult = p && ULT(this.M, p), k = ult ? 'ult' : e.oop || G.DNK.fx(e.style) ? 'skill' : 'dunk'; F.dunk(k, b); if (!this.calm && k === 'dunk') this.shk = Math.min(this.shk, 1); }
   };
   P.setMatch = function (...a) { this.iceOn = false; this.iceU = 0; return setMatch.apply(this, a); };
   P.ballFx = function (dt, x, y, z, mode, k) {

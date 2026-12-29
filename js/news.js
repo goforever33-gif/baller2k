@@ -1,7 +1,7 @@
 'use strict';
-// 公告：首頁的「公告」。要發新公告時改 LIST，再把 ID 改一個字，首頁就會再亮一次「新」、打開遊戲時自動跳出來一次
+// 公告：首頁的「公告」。要發新公告時改 PAGES。只寫玩家用得到的：有什麼新東西、怎麼用、去哪裡；不寫沒變的數值、測試結果、做法。再把 ID 改一個字，首頁就會再亮一次「新」、打開遊戲時自動跳出來一次
 {
-  const ID = '1229a';
+  const ID = '1229j';
   const SIGS = [ // 專屬運球：角色、做了會怎樣
     ['echo', '留下一個假的自己，人往另一邊走'],
     ['lane', '假裝傳球，騙對手轉頭'],
@@ -36,21 +36,44 @@
     ['noel', '球從頭上甩過去，騙對手先跳']];
   G.SIGTX = Object.fromEntries(SIGS);
   G.News = X => {
-    const { $, mem, face, secret, unlocked, go, touch, learn, squad, ui, gacha, shop } = X, set = mem.set;
+    const { $, mem, face, secret, unlocked, go, touch, learn, lessons, squad, ui, gacha, shop, prof } = X, set = mem.set;
     const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; };
     const row = ([id, d], i) => {
       const c = G.char(id), hid = secret(c), m = G.SIG[id], r = el('li'), im = el('b', 'fc', hid ? '？' : null), t = el('div'), h = el('b', '', hid ? '秘密角色' : c.name); if (!hid) setTimeout(() => { im.style.backgroundImage = `url("${face(id)}")`; }, 40 + i * 40);
-      if (!hid && !unlocked(c)) h.append(el('small', '', '還沒解鎖')); t.append(h, el('em', '', G.MV[m].n), el('span', '', d)); const k = el('img', 'ic'); k.alt = ''; k.src = G.skillImg(m); r.append(im, t, k); return r;
+      if (!hid && !unlocked(c)) h.append(el('small', '', '還沒解鎖')); t.append(h, el('em', '', G.MV[m].n), el('span', '', d)); const k = el('img', 'ic'); k.alt = ''; k.src = G.skillImg(m, 1); r.append(im, t, k); return r;
     };
+    // 一張卡：標題、說明、（圖）、（按鈕）
+    const card = (h, p, btn, act, pic) => { const c = el('section'); c.append(el('h3', '', h), el('p', '', p)); if (pic) c.append(pic); if (btn) { const b = el('button', 'go sm', btn); b.onclick = act; c.append(b); } return c; };
+    const to = f => () => { ui(); f(); };
+    const icons = () => { const w = el('div', 'skw'); for (const id of ['lunar', 'charge', 'dragon', 'eclipse', 'rebirth', 'meteor']) { const i = new Image(); i.src = G.skillImg(id, 1); i.alt = ''; w.append(i); } return w; };
+    const PAGES = [
+      ['最新', () => [
+        card('新的個人頁', '看你的對戰紀錄、每個角色的命中率。角色打越多場，熟練度越高，升級就送代幣。', '去個人頁', to(prof)),
+        card('又有 9 招大招會動了', 'Alley 的巨鷹、Phoenix 的鳳凰、Tofu 的影子怪、Eclipse 的日蝕、Comet 的隕石、Nova 的星爆、Luke 的彩虹、Zip 的閃電、Typhoon 的龍捲風。加上之前的 3 招，一共 12 招。'),
+        card('技能換上新圖和新名字', '月亮、猛牛、巨鯊，一看就認得。名字也換了，像「蠻牛揚塵」「月照千里」。', '去角色頁', () => $('bTeam').click(), icons()),
+        card('投籃和罰球動作更新', '投籃改成單手出手，更像真的球員。'),
+        card('新的編隊頁', '可以存三隊，隨時換。也能一鍵排出最強的三個人。', '去編隊', to(squad)),
+        card('新的手部裝備', '商店多了護腕、手環和冰鑽手鍊。', '去商店', to(shop))]],
+      ['RUIKA', () => { const sum = G.ICESET.reduce((n, w) => n + G.cost(w), 0); return [
+        card('限定角色 RUIKA', '大招「千里霜華」會凍住身邊的對手。趁機靠近持球的人按抄截，就能把球拿走。', '去抽卡', to(gacha)),
+        card('兌換碼 NEWYEARRUIKA', '到抽卡頁按「輸入兌換碼」，可以拿 100 張抽獎券和 2027 代幣。'),
+        card('冰霜套裝', `冰冠、鏡框、冰翼、戰靴，四件穿齊，腳下會出現雪花陣。整套 ${sum} 代幣${G.onSale(G.ICESET[0]) ? '，首週半價到 1 月 4 日' : ''}，每個角色都能穿。`, '去商店', to(shop)),
+        card('寒冰籃球', '有 RUIKA 就送。她拿到球，球就會結冰。')]; }],
+      ['操作', () => [
+        card('專屬運球', `帶球時${touch() ? '按運球上面那顆鈕' : '按 V'}。用過要等五秒。`, '去練專屬運球', to(learn)),
+        card('選灌籃', `衝籃框時${touch() ? '按住投籃鈕再滑' : '按住空白鍵，再按數字鍵 1 到 6'}，自己選怎麼灌。`),
+        card('罰球', `按住${touch() ? '投籃鈕' : '空白鍵'}，亮條到綠色時放開。`),
+        card('備戰席換人', '先在編隊頁排好，比賽中按暫停就能換。'),
+        card('想練習看看', '這些在教學裡都有一堂課。', '去教學', to(lessons))]],
+      ['專屬運球', () => { const a = card('每個人都有自己的招', `帶球時${touch() ? '按運球上面那顆鈕' : '按 V '}就會用出來。`, '去練習', to(learn)), l = el('ul'); a.className = 'all'; SIGS.forEach((s, i) => l.append(row(s, i))); a.append(l); return [a]; }]];
+    let at = 0;
     const draw = () => {
-      const B = $('nwB'); B.textContent = ''; const key = touch() ? '運球鈕' : ' Q', one = touch() ? '按大招旁邊的小圖' : '按 V';
-      const q = el('section'), qb = el('button', 'go sm', '去編隊'); qb.onclick = () => { ui(); squad(); }; q.append(el('h3', '', '新的編隊頁'), el('p', '', '編隊和角色分成兩頁了。可以存三隊，隨時換，也能一鍵排出最強的三個人。角色頁看得到每個人的臉、大招和專屬運球。'), qb);
-      const a = el('section'), l = el('ul'), b = el('button', 'go sm', '去練專屬運球'); SIGS.forEach((s, i) => l.append(row(s, i))); b.onclick = () => { ui(); learn(); };
-      a.append(el('h3', '', '專屬運球大改版'), el('p', '', `20 個角色換了全新動作，每招都更容易得分。帶球時${one}，或連按兩次${key}，就會用出他自己的招。用過要等五秒，才能再用。`), l, b);
-      const s = el('section'), sb = el('button', 'go sm', '去抽卡'); sb.onclick = () => { ui(); gacha(); }; s.append(el('h3', '', '限定角色 RUIKA'), el('p', '', '大招「冰霜大地」會凍住身邊的對手，趁機靠近持球的人按抄截，就能把球拿走。帽T 也換成白配紫。有 RUIKA 就送寒冰籃球，她拿到球就會結冰。輸入兌換碼 NEWYEARRUIKA，可以拿 100 張抽獎券和 2027 代幣。'), sb); const z = el('section'), zb = el('button', 'go sm', '去商店'); zb.onclick = () => { ui(); shop(); }; const sale = G.onSale(G.ICESET[0]), sum = G.ICESET.reduce((n, w) => n + G.cost(w), 0); z.append(el('h3', '', 'RUIKA 冰霜套裝上架'), el('p', '', `冰冠、鏡框、冰翼、戰靴，四件穿齊腳下會出現雪花陣。整套 ${sum} 代幣${sale ? '，首週半價到 1 月 4 日' : ''}，每個角色都能穿。`), zb); B.append(z, s, a, q);
+      const T = $('nwT'), B = $('nwB'); T.textContent = ''; B.textContent = '';
+      PAGES.forEach(([n], i) => { const b = el('button', '', n); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === at); b.onclick = () => { if (i === at) return; ui(); at = i; draw(); T.children[i].focus({ preventScroll: true }); }; T.append(b); });
+      B.append(...PAGES[at][1]()); B.scrollTop = 0;
     };
     const badge = () => { const b = $('bNews'); let s = b.querySelector('small'); const on = !!mem.taught && set.news !== ID; if (on && !s) { s = el('small', '', '新'); b.append(s); } if (s) s.hidden = !on; };
-    const open = () => { if (set.news !== ID) { set.news = ID; G.store.save(); } draw(); go('news'); $('news').firstElementChild.scrollTop = 0; };
+    const open = () => { if (set.news !== ID) { set.news = ID; G.store.save(); } at = 0; draw(); go('news'); $('nwB').scrollTop = 0; };
     return { open, badge, draw, auto: () => { if (mem.taught && set.news !== ID) open(); } }; // 還沒玩過的人不要一打開就跳公告
   };
 }

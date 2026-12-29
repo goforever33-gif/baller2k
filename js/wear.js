@@ -1,8 +1,8 @@
 'use strict';
 // 時裝：商品、價格、代幣怎麼算、每一件的立體外型。只改外觀，不影響比賽。
 {
-  // 四個位置。outfit = [頭, 眼睛, 身上, 球鞋]，沒穿就是 ''
-  G.SLOTS = ['帽子', '眼鏡', '身上', '球鞋'];
+  // 五個位置。outfit = [頭, 眼睛, 身上, 球鞋, 手部]，沒穿就是 ''
+  G.SLOTS = ['帽子', '眼鏡', '身上', '球鞋', '手部'];
   // cover：會蓋住頭髮；back：要從背後看；價格定了就不要改，餘額是「賺過的減掉買過的」
   G.WEAR = [
     { id: 'cap', s: 0, n: '棒球帽', p: 80, cover: 1 }, { id: 'rcap', s: 0, n: '反戴帽', p: 100, cover: 1 }, { id: 'beanie', s: 0, n: '毛線帽', p: 140, cover: 1 }, { id: 'party', s: 0, n: '派對帽', p: 160, cover: 1 }, { id: 'bucket', s: 0, n: '漁夫帽', p: 180, cover: 1 }, { id: 'phones', s: 0, n: '大耳機', p: 240 }, { id: 'cowboy', s: 0, n: '牛仔帽', p: 300, cover: 1 }, { id: 'bunny', s: 0, n: '兔耳朵', p: 340 }, { id: 'chef', s: 0, n: '廚師帽', p: 380, cover: 1 }, { id: 'tophat', s: 0, n: '高禮帽', p: 450, cover: 1 }, { id: 'king', s: 0, n: '寶石皇冠', p: 800, cover: 1 }, { id: 'halo', s: 0, n: '天使光環', p: 1000 },
@@ -10,11 +10,13 @@
     { id: 'chain', s: 2, n: '銀項鍊', p: 120 }, { id: 'scarf', s: 2, n: '圍巾', p: 200 }, { id: 'gold', s: 2, n: '大金鍊', p: 360 }, { id: 'pack', s: 2, n: '後背包', p: 280, back: 1 }, { id: 'cape', s: 2, n: '披風', p: 700, back: 1 }, { id: 'wings', s: 2, n: '天使翅膀', p: 1200, back: 1 },
     { id: 'black', s: 3, n: '黑魂', p: 60, c: ['#1a1726', '#3a3450', '#0c0a14'] }, { id: 'flame', s: 3, n: '火焰紅', p: 90, c: ['#e8281e', '#ffb42a', '#fff3e0'] }, { id: 'mint', s: 3, n: '薄荷', p: 90, c: ['#8af0cc', '#ffffff', '#ff7ab8'] }, { id: 'volt', s: 3, n: '電光黃', p: 150, c: ['#d8ff2a', '#1a1726', '#1a1726'], k: 1.25 }, { id: 'neon', s: 3, n: '霓虹底', p: 380, c: ['#2a1a5a', '#ff4ad0', '#3af0ff'], g: 2.2 }, { id: 'midas', s: 3, n: '黃金戰靴', p: 650, c: ['#ffc42e', '#fff0a8', '#ffde6a'], k: 1.3 },
     // RUIKA 冰霜套裝（模型在 icegear.js）：四件合計 2027，剛好是 newyearruika 送的代幣
-    { id: 'icrown', s: 0, n: '霜華冰冠', p: 560, set: 'ice' }, { id: 'ivisor', s: 1, n: '霜花鏡框', p: 367, set: 'ice' }, { id: 'iwings', s: 2, n: '冰晶之翼', p: 700, back: 1, set: 'ice' }, { id: 'ice', s: 3, n: '冰刃戰靴', p: 400, set: 'ice', c: ['#e6f4ff', '#7fc4f4', '#d8f2ff'] }
+    { id: 'icrown', s: 0, n: '霜華冰冠', p: 560, set: 'ice' }, { id: 'ivisor', s: 1, n: '霜花鏡框', p: 367, set: 'ice' }, { id: 'iwings', s: 2, n: '冰晶之翼', p: 700, back: 1, set: 'ice' }, { id: 'ice', s: 3, n: '冰刃戰靴', p: 400, set: 'ice', c: ['#e6f4ff', '#7fc4f4', '#d8f2ff'] },
+    // 手部（模型在 icegear.js）。冰鑽手鍊單買，不算在 2027 的四件套裡
+    { id: 'wband', s: 4, n: '毛巾護腕', p: 80 }, { id: 'bangle', s: 4, n: '金手環', p: 320 }, { id: 'idrill', s: 4, n: '冰鑽手鍊', p: 520 }
   ];
   const BY = {}; G.WEAR.forEach(w => { BY[w.id] = w; }); G.wear = id => BY[id] || null;
   // 別人傳來的、存檔裡的穿搭都先過這一關
-  G.okWear = (a, own) => [0, 1, 2, 3].map(s => { const w = Array.isArray(a) && typeof a[s] === 'string' && Object.prototype.hasOwnProperty.call(BY, a[s]) ? BY[a[s]] : null; return w && w.s === s && (!own || own.includes(w.id)) ? w.id : ''; });
+  G.okWear = (a, own) => [0, 1, 2, 3, 4].map(s => { const w = Array.isArray(a) && typeof a[s] === 'string' && Object.prototype.hasOwnProperty.call(BY, a[s]) ? BY[a[s]] : null; return w && w.s === s && (!own || own.includes(w.id)) ? w.id : ''; });
   G.okWears = a => [0, 1, 2].map(i => G.okWear(Array.isArray(a) ? a[i] : null));
 
   // 贏球後全隊一起做的慶祝動作。at 是商店小圖要停在哪一秒，T 是一輪幾秒（動作在 baller.js）

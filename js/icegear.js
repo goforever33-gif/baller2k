@@ -5,7 +5,7 @@
   const { sin: S, cos: C, PI, hypot: H } = Math, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = a => { const l = H(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   // 顏色：0 冰白 1 淺冰 2 冰藍 3 深冰 4 銀 5 發光 6 紫晶
   const PAL = [['#f2fbff', 15, .95], ['#bfeaff', 15, .95], ['#6cc4ff', 15, .95], ['#2f6fe0', 15, .9], ['#dfe9f8', 14, 1.05], ['#8fe4ff', 17, 1.5], ['#9a86ff', 15, .95]];
-  const mk = f => { const P = [], N = [], Q = [], A = [], I = [];
+  const mk = (f, pal = PAL) => { const P = [], N = [], Q = [], A = [], I = [];
     const tri = (a, b, c, s, o, k) => { let n = nrm(crs(sub(b, a), sub(c, a))); const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]; if (dot(n, sub(m, o)) < 0) { [b, c] = [c, b]; n = [-n[0], -n[1], -n[2]]; } for (const [p, u] of [[a, k[0]], [b, k[1]], [c, k[2]]]) { I.push(P.length / 3); P.push(...p); N.push(...n); Q.push(s); A.push(u); } };
     const T = {
       // 晶柱：p 根部、d 方向、L 長、r 粗、s 顏色；f 壓扁的方向和倍率，n 幾面，g 最粗的位置
@@ -13,11 +13,12 @@
         d = nrm(d); const v = nrm(f ? sub(f, d.map(x => x * dot(f, d))) : crs(d, Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), u = crs(d, v), R = [[0, .5, k0], [g, 1, .85], [tip, .72, 1]], ring = R.map(([h, q]) => Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2 + tw + h * .5, x = C(a) * r * q, y = S(a) * r * q * (f ? fk : 1); return add(add(add(p, d, h * L), u, x), v, y); })), end = add(p, d, L);
         for (let i = 0; i < n; i++) { const j = (i + 1) % n; for (let q = 0; q < 2; q++) { const o = add(p, d, L * (R[q][0] + R[q + 1][0]) / 2), a = ring[q][i], b = ring[q][j], c = ring[q + 1][i], e = ring[q + 1][j]; tri(a, b, c, s, o, [R[q][2], R[q][2], R[q + 1][2]]); tri(b, e, c, s, o, [R[q][2], R[q + 1][2], R[q + 1][2]]); } tri(ring[2][i], ring[2][j], end, s, add(p, d, L * .8), [1, 1, 1.1]); tri(ring[0][i], ring[0][j], p, s, add(p, d, L * .3), [k0, k0, k0]); } },
       bar(a, b, r, s, n = 5) { const d = nrm(sub(b, a)), v = nrm(crs(d, Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), u = crs(d, v), q = p => Array.from({ length: n }, (_, i) => add(add(p, u, C(i / n * PI * 2) * r), v, S(i / n * PI * 2) * r)), x = q(a), y = q(b), o = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(x[i], x[j], y[i], s, o, [1, 1, 1]); tri(x[j], y[j], y[i], s, o, [1, 1, 1]); } },
+      band(A, B, s, o) { const n = A.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], A[j], B[i], s, o, [1, 1, 1]); tri(A[j], B[j], B[i], s, o, [1, 1, 1]); } },
       line(L, r, s, close, n) { for (let i = 0; i < L.length - (close ? 0 : 1); i++) T.bar(L[i], L[(i + 1) % L.length], r, s, n); },
       gem(p, r, s, z = [0, 0, 1], k = .7) { z = nrm(z); T.cry(add(p, z, -r * k * .5), z, r * k * 1.5, r, s, { g: .3, tip: .62, k0: .8 }); },
       // 六角雪花：x、y 是雪花平面的兩個方向
       flake(p, x, y, R, r, s, c) { x = nrm(x); y = nrm(y); const at = (a, l) => add(add(p, x, S(a) * l), y, C(a) * l), z = crs(x, y); for (let i = 0; i < 6; i++) { const a = i * PI / 3; T.cry(at(a, R * .12), sub(at(a, 1), p), R * .88, r, s, { n: 4, g: .5, k0: .9 }); for (const [l, m] of [[.42, .34], [.66, .22]]) for (const e of [-1, 1]) T.cry(at(a, R * l), sub(at(a + e * PI / 3, 1), p), R * m, r * .75, s, { n: 4, g: .3, k0: .9 }); } T.gem(p, R * .2, c, z); }
-    }; f(T); return { n: P.length / 3, P: new Float32Array(P), N: new Float32Array(N), S: new Uint8Array(Q), A: new Float32Array(A), I: new Uint16Array(I), pal: PAL }; };
+    }; f(T); return { n: P.length / 3, pal, P: new Float32Array(P), N: new Float32Array(N), S: new Uint8Array(Q), A: new Float32Array(A), I: new Uint16Array(I) }; };
   const HY = 1.655, X = G.goods.gen = {
     // 冰冠：前高後低的一圈，正中一朵雪花，七大十二小的冰柱往外開
     icrown: () => mk(T => { const at = (a, y, k = 1) => [S(a) * .128 * k, HY + .088 + y - .03 * (1 - C(a)) / 2, C(a) * .136 * k - .004], B = Array.from({ length: 36 }, (_, i) => i / 36 * PI * 2);
@@ -41,5 +42,22 @@
       T.flake([x + .064, .085, .016], [0, 0, 1], [0, 1, 0], .043, .0056, 0, 5); for (const [z, y, L, q] of [[.178, .034, .06, 0], [.15, .06, .055, 1], [.118, .08, .05, 0]]) for (const e of [-1, 0, 1]) T.cry([x + e * .026, y - Math.abs(e) * .01, z], [e * .22, .62, -1], L * (e ? .85 : 1.15), .0165, e ? 2 : q, { f: [0, 1, .5], fk: .42 });
       T.line(Array.from({ length: 24 }, (_, i) => { const a = i / 24 * PI * 2; return [x + S(a) * .06 * (C(a) > .5 ? .9 : 1), .013, .046 + C(a) * .138]; }), .0058, 5, 1, 5); T.cry([x, .012, -.075], [0, .3, -1], .07, .012, 5, { f: [1, 0, 0], fk: .5 }); })
   };
+  // ---------- 手部：以手腕中心為原點、手腕半徑 .03 來做，+x 是手背外側。戴上時照每個人的手腕撐大（G.wearHand） ----------
+  const ring = (r, y, n = 28) => Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2; return [C(a) * r, typeof y === 'function' ? y(a) : y, S(a) * r]; });
+  const tennis = (T, y, r, n, g, pave) => { T.line(ring(r, y + g * .8, 30), .0014, 4, 1, 4); T.line(ring(r, y - g * .8, 30), .0014, 4, 1, 4); for (let i = 0; i < n; i++) { const a = i / n * PI * 2; T.gem([C(a) * (r + .0012), y, S(a) * (r + .0012)], g, pave[i % pave.length], [C(a), 0, S(a)], .95); } };
+  Object.assign(X, {
+    // 冰鑽手鍊：兩排大小冰鑽、正面一朵雪花主鑽、三串冰錐吊墜，細鍊牽到手背
+    idrill: () => mk(T => { const Y = .925; tennis(T, Y, .0345, 16, .0068, [0, 5, 1]); tennis(T, Y + .0165, .0338, 20, .0042, [1, 0]); for (let i = 0; i < 9; i++) { const a = (i - 4) * .3; T.cry([C(a) * .0345, Y + .021, S(a) * .0345], [C(a) * .3, 1, S(a) * .3], .024 - Math.abs(i - 4) * .0035, .0046, i % 2 ? 2 : 0, { f: [C(a), 0, S(a)], fk: .55 }); }
+      T.flake([.0425, Y + .004, 0], [0, 0, 1], [0, 1, 0], .03, .0038, 0, 5); T.flake([.0405, Y + .004, 0], [0, C(.52), S(.52)], [0, -S(.52), C(.52)], .021, .003, 2, 5); T.gem([.046, Y + .004, 0], .0085, 5, [1, 0, 0], 1);
+      for (const [a, L, s] of [[-.75, .03, 1], [.75, .03, 1], [1.5, .022, 2], [-1.5, .022, 2]]) { const x = C(a) * .037, z = S(a) * .037; T.bar([x, Y - .007, z], [x * 1.04, Y - .017, z * 1.04], .0011, 4, 4); T.cry([x * 1.04, Y - .015, z * 1.04], [C(a) * .12, -1, S(a) * .12], L, .0056, s, {}); } }),
+    // 牽到手背的細鍊和一顆水滴鑽，跟著手掌動
+    idrill_h: () => mk(T => { for (const e of [-1, 1]) T.line([[.036, .915, e * .014], [.034, .89, e * .009], [.031, .868, e * .002]], .0011, 4, 0, 4); T.gem([.033, .862, 0], .0074, 5, [1, 0, 0], .8); T.cry([.032, .857, 0], [0, -1, 0], .016, .0042, 0, { f: [1, 0, 0], fk: .6 }); }),
+    // 另一手的單排鍊
+    idrill_r: () => mk(T => { tennis(T, .925, .0342, 18, .0054, [0, 1, 5]); T.gem([.0385, .925, 0], .0095, 2, [1, 0, 0], .9); }),
+    bangle: () => mk(T => { for (const [y, r] of [[.934, .0355], [.92, .0365]]) T.line(ring(r, a => y + S(a) * .003, 26), .0036, 0, 1, 7); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; T.gem([C(a) * .0385, .927, S(a) * .0385], .0036, 1, [C(a), 0, S(a)]); } }, [['#ffb62e', 14, 1.1], ['#fff3c8', 15, 1]]),
+    wband: () => mk(T => { const st = (y0, y1, r, s) => { const A = ring(r, y0, 22), B = ring(r, y1, 22), o = [0, (y0 + y1) / 2, 0]; T.band(A, B, s, o); }; st(.9, .908, .0345, 0); T.band(ring(.031, .898, 22), ring(.0345, .9, 22), 0, [0, .93, 0]); st(.908, .944, .0362, 0); T.band(ring(.0345, .908, 22), ring(.0362, .9081, 22), 0, [0, .93, 0]); st(.92, .932, .0368, 1); st(.944, .954, .0345, 0); T.band(ring(.0362, .9439, 22), ring(.0345, .944, 22), 0, [0, .92, 0]); T.band(ring(.0345, .954, 22), ring(.031, .957, 22), 0, [0, .92, 0]); }, [['@1', 20, 1], ['@2', 20, 1]])
+  });
+  // F：[手腕中心 x, z, 半徑倍率 x, z, 高低]。左手戴主件；冰鑽手鍊右手是單排，其他兩手一樣
+  G.wearHand = (t, id, o, F) => { for (const k of [1, -1]) { const s = k > 0 ? 'L' : 'R', w = t.W('fa' + s), put = (n, ww) => G.goods.put(t, n, { c1: o.c1, c2: o.c2, fit: F, flip: k < 0, w: () => ww }); put(id === 'idrill' && k < 0 ? 'idrill_r' : id, w); if (id === 'idrill' && k > 0) put('idrill_h', t.W('ha' + s)); } };
   G.goods.SH.ice = () => ({ u: ['#e6f4ff', 19, 1], a: ['#7fc4f4', 12], s: ['#d8f2ff', 13, 1], o: ['#8fe4ff', 17, 1.1], l: ['#ffffff', 11, .95], t: ['#3a5fc0', 11], ex: 'shoe_ice' });
 }

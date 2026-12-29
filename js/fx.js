@@ -124,16 +124,16 @@
     update(dt, M) {
       this.dt = dt; const p = this.p, on = !M.over && (this.def.last ? this.t < this.def.last : p.skt > M.t); this.t += dt; this.zone(on, M); this.k = damp(this.k, on ? 1 : 0, on ? 14 : 6, dt); const v = this.k > .015 && this.t < 60; if (v !== this.vis) this.show(v); if (this.def.tail) this.def.tail(this); if (!v) return; this.boost = 1;
       const left = this.def.last ? 9 : p.skt - M.t, bl = on && left < 1.2 ? .6 + .4 * cos(left * 16) : 1; // 快結束時閃爍提醒
-      for (const m of this.ms) if (!m.own) { m.material.uniforms.t.value = this.t; m.material.uniforms.k.value = this.k * bl; } for (const s of this.sp) s.material.opacity = this.k * bl; this.def.up(this, p, M); if (this.boost !== 1) this.ms[0].material.uniforms.k.value *= this.boost;
+      for (const m of this.ms) if (!m.own) { m.material.uniforms.t.value = this.t; m.material.uniforms.k.value = this.k * bl; } for (const s of this.sp) s.material.opacity = this.k * bl; this.def.up(this, p, M); const ti = this.O.ti.has(p.c.sk.id); if (ti) for (const s of this.sp) s.visible = false; /* 有立體的大演出，就不用身邊的小圖 */ if (this.big && (ti || this.O.em.p === p)) { for (const s of this.sp) s.material.opacity = 0; for (const m of this.ms) if (!m.own) m.material.uniforms.k.value *= ti ? 0 : .38; } /* 特寫時身後已經有大的，其他特效先收小 */ if (this.boost !== 1) this.ms[0].material.uniforms.k.value *= this.boost;
     }
     dispose() { for (const m of this.ms) { this.st.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } for (const s of this.sp) { this.st.scene.remove(s); s.material.dispose(); } }
   }
 
   G.SkillFx = class {
-    constructor(st, shake) { this.st = st; this.shake = v => { if (!this.calm) shake(v); }; this.L = []; this.M = null; this.calm = false; }
-    clear() { this.L.forEach(o => o.dispose()); this.L = []; this.M = null; }
-    set(M) { this.clear(); this.M = M; this.L = M.p.map(p => new One(this, p)); }
-    update(dt, M) { for (const o of this.L) o.update(dt, M); }
-    event(e) { const A = G.audio; if (e.k === 'skill') { const o = this.L[e.p]; if (o) { o.fire(); for (const s of o.def.snd) A.play(s[0], s[1], s[2], o.p.x / 12); } } else if (e.k === 'block' && this.L[e.p] && this.L[e.p].vis) this.L[e.p].hit = 1; for (const o of this.L) if (o.vis && o.def.on) o.def.on(o, e); }
+    constructor(st, shake) { this.st = st; this.shake = v => { if (!this.calm) shake(v); }; this.L = []; this.M = null; this.calm = false; this.em = new G.Emblem(st); this.ti = new G.Titan(st); }
+    clear() { this.L.forEach(o => o.dispose()); this.L = []; this.M = null; this.em.stop(); this.ti.stop(); }
+    set(M) { this.clear(); this.M = M; this.L = M.p.map(p => new One(this, p)); this.em.cast(M); this.ti.cast(M); }
+    update(dt, M) { for (const o of this.L) o.update(dt, M); this.em.update(dt, this.cine, this.calm, this.shake); this.ti.update(dt, dt, this.cine, this.calm, this.shake, M); }
+    event(e) { const A = G.audio; if (e.k === 'skill') { const o = this.L[e.p]; if (o) { o.fire(); if (!this.ti.fire(o.p, this.calm)) this.em.fire(o.p); for (const s of o.def.snd) A.play(s[0], s[1], s[2], o.p.x / 12); } } else if (e.k === 'block' && this.L[e.p] && this.L[e.p].vis) this.L[e.p].hit = 1; for (const o of this.L) if (o.vis && o.def.on) o.def.on(o, e); }
   };
 }
