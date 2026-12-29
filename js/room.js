@@ -1,0 +1,80 @@
+'use strict';
+// 一般網頁用的連線房間（PeerJS / WebRTC）。介面和 claude.ai 的 room 一樣，net.js 不用知道差別。
+// 房主的代號是「前綴＋房號」，客人用房號直接連過去；比賽資料走兩台裝置之間，不經過網站。
+{
+  const PRE = 'baller2k-v1-', KEYS = ['v', 'r', 'tm', 'nm', 'kt', 'wr', 'cl', 'bl', 'go', 's', 'e', 'i', 'fin', 'o'], FAST = new Set(['s', 'e', 'i']);
+  // PeerJS 內建的中繼（turn.peerjs.com）2026-12-29 查已經不存在，所以自己列。要加中繼就在這裡加一筆 { urls:'turn:…', username, credential }
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+  const SILENT = 15000, MAXC = 4, err = (m, x) => Object.assign(new Error(m), x);
+  const pick = d => { const o = {}; if (d && typeof d === 'object') for (const k of KEYS) if (Object.prototype.hasOwnProperty.call(d, k)) o[k] = d[k]; return o; };
+
+  class Room {
+    constructor(code) { this.code = code; this.mine = {}; this.cs = new Map(); this.dead = false; this.open = false; this.q = null; this.n = 0; this.tries = 0; this.back = null; }
+    onPeers(cb, gone) { this.cb = cb; this.gone = gone; this.tell(); }
+    tell() { if (this.dead || !this.cb) return; const L = [{ peer: this.id, sameTab: true, isMe: true, kind: 'viewer', presence: this.mine }]; for (const c of this.cs.values()) if (c.seen) L.push({ peer: c.id, sameTab: false, kind: 'viewer', presence: c.p }); this.cb({ peers: L }); }
+
+    async presence(d) {
+      if (this.dead) throw err('closed', { quit: true });
+      this.mine = Object.assign({}, this.mine, d);
+      if (!this.open) { if (!this.wait) this.wait = this.start(this.mine.r === 'h'); return this.wait; }
+      // 畫面和操作只要最新的，走可以掉包的通道；其他（隊伍、開打、結算）走保證送到的通道
+      const slow = {}, fast = {}; let a = 0, b = 0; for (const k in d) if (FAST.has(k) && d[k] !== null) { fast[k] = d[k]; a = 1; } else { slow[k] = d[k]; b = 1; }
+      if (b) for (const c of this.cs.values()) this.slow(c, slow);
+      if (a) { this.q = Object.assign(this.q || {}, fast); if (!this.tm) this.tm = setTimeout(() => { this.tm = 0; this.flush(); }, 8); }
+    }
+    slow(c, d) { if (c.conn.open) try { c.conn.send({ d }); } catch (e) { } }
+    flush() {
+      const q = this.q; this.q = null; if (!q || this.dead) return; const m = JSON.stringify({ n: ++this.n, d: q });
+      for (const c of this.cs.values()) { if (this.host && this.mine.o !== c.id) continue; const f = c.f; if (f && f.readyState === 'open' && f.bufferedAmount < 32768) try { f.send(m); } catch (e) { } }
+    }
+
+    start(host) {
+      this.host = host;
+      return new Promise((ok, no) => {
+        let done = false; const end = (e) => { if (done) return; done = true; clearTimeout(t); this.fail = null; if (e) { this.kill(); no(e); } else { this.open = true; ok(); } };
+        const t = setTimeout(() => end(err('timeout', { say: '連不上，可能是網路擋住了，換個網路試試' })), 20000); this.fail = end;
+        const p = this.peer = host ? new Peer(PRE + this.code, { debug: 0, config: ICE }) : new Peer({ debug: 0, config: ICE });
+        p.on('open', id => { this.id = id; this.tries = 0; if (host) end(); else if (!this.cs.size) this.add(p.connect(PRE + this.code, { reliable: true, serialization: 'json' }), end); });
+        if (host) p.on('connection', c => { if (this.dead || this.cs.size >= MAXC) return c.on('open', () => c.close()); this.add(c); });
+        p.on('error', e => {
+          if (e.type === 'peer-unavailable') return end(err('none', { say: '找不到這間房，檢查一下房號' }));
+          if (e.type === 'unavailable-id' && !this.open) return end(err('taken', { say: '這個房號有人用了，再按一次開房間' }));
+          if (!this.open) end(err(e.type, { say: '連不上配對伺服器，等一下再試一次' }));
+        });
+        p.on('disconnected', () => this.again()); // 只是和配對伺服器斷線，打到一半的比賽不受影響
+        this.beat = setInterval(() => this.tick(), 2000); this.at = performance.now();
+        this.see = () => { if (!document.hidden) { this.tries = 0; this.again(); } }; document.addEventListener('visibilitychange', this.see);
+        this.bye = () => this.lost(); addEventListener('pagehide', this.bye);
+      });
+    }
+    // 開房的人常常會切出去把房號傳給朋友，回來時要自動接回配對伺服器
+    again() {
+      if (!this.host || !this.open || this.dead) return; clearTimeout(this.back);
+      this.back = setTimeout(() => { const p = this.peer; if (this.dead || !p || !p.disconnected) return; if (p.destroyed) return this.cs.size ? 0 : this.lost(); try { p.reconnect(); } catch (e) { } }, Math.min(500 * 2 ** this.tries++, 15000));
+    }
+    add(conn, end) {
+      const c = { id: conn.peer, conn, p: {}, seen: false, last: performance.now(), n: 0, f: null };
+      conn.on('open', () => {
+        if (this.dead) return; const old = this.cs.get(c.id); if (old && old !== c) old.conn.close(); this.cs.set(c.id, c); c.last = performance.now();
+        try { const f = c.f = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 1000, ordered: false, maxRetransmits: 0 }); f.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m.n !== 'number' || m.n <= c.n) return; c.n = m.n; this.got(c, m.d, true); }; } catch (e) { }
+        this.slow(c, Object.assign({}, this.mine, { s: null, e: null, i: null })); if (end) end();
+      });
+      conn.on('data', m => { if (m && m.d) this.got(c, m.d); else c.last = performance.now(); });
+      conn.on('close', () => this.drop(c)); conn.on('error', () => { if (!conn.open) this.drop(c); });
+    }
+    got(c, d, fast) {
+      if (this.dead || this.cs.get(c.id) !== c) return; c.last = performance.now(); d = pick(d); if (fast) { if (!c.seen) return; for (const k in d) if (!FAST.has(k)) delete d[k]; } else c.seen = true;
+      c.p = Object.assign({}, c.p, d); this.tell();
+    }
+    drop(c) { if (this.cs.get(c.id) !== c) return; this.cs.delete(c.id); try { c.conn.close(); } catch (e) { } if (this.dead) return; if (this.host) { if (this.peer.disconnected) { this.tries = 0; this.again(); } this.tell(); } else this.lost(); }
+    tick() {
+      const now = performance.now(), slept = now - this.at > 6000; this.at = now; // 自己剛從背景回來時，先不要怪對方沒聲音
+      for (const c of [...this.cs.values()]) { if (slept) c.last = now; if (c.conn.open) try { c.conn.send({ hb: 1 }); } catch (e) { } if (now - c.last > SILENT) this.drop(c); }
+    }
+    lost() { if (this.dead) return; const g = this.gone, f = this.fail; if (f) return f(err('lost')); this.kill(); if (g) g(); }
+    kill() { this.dead = true; clearInterval(this.beat); clearTimeout(this.back); clearTimeout(this.tm); document.removeEventListener('visibilitychange', this.see); removeEventListener('pagehide', this.bye); try { this.peer && this.peer.destroy(); } catch (e) { } this.cs.clear(); }
+    async leave() { if (this.dead) return; if (this.fail) return this.fail(err('quit', { quit: true })); this.kill(); }
+  }
+  // 公用配對伺服器不能列出房間，所以沒有「附近房間」清單，只能輸入房號
+  G.webRoom = () => typeof Peer === 'function' && typeof RTCPeerConnection === 'function' ? { join: async n => new Room(n.replace(/\D/g, '')), presence: async () => { }, onPeers: () => { } } : null;
+}

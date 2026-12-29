@@ -1,0 +1,89 @@
+'use strict';
+// 真的海：海面、會捲起來的巨浪（浪頂透光）、浪花、水霧、撞破水面的水冠、天空。Shark 的追逐（hunt.js）和亮相（star.js）共用。
+// 座標：浪往 +x 倒，浪管沿著 z，越遠（-z）捲得越完整。浪高大約 6
+G.Sea = (() => {
+  const u = v => ({ value: v }), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
+  // ---------- 共用的著色器：天空、水的顏色 ----------
+  const LIB = `precision highp float;uniform sampler2D uNz;uniform float uT;uniform vec3 uSun,uSunC,uZen,uHor,uPL,uPLC;
+#define NZ(p) texture2D(uNz,p)
+vec3 sky(vec3 d,float dt){float y=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uHor,uZen,pow(y,.42));c+=uSunC*(pow(s,5.)*.16+pow(s,40.)*.35)*exp(-y*3.);
+if(dt>.5){vec2 p=d.xz/(d.y+.16);float n=NZ(p*.050+vec2(uT*.002,.0)).r*.62+NZ(p*.16+.3).g*.30+NZ(p*.5).b*.12,q=NZ((p-uSun.xz*.35)*.050+vec2(uT*.002,.0)).r;float a=smoothstep(.52,.74,n)*smoothstep(.015,.16,d.y);vec3 k=mix(uZen*1.7+uHor*.5,uHor*1.2+uSunC*(.30+1.1*pow(s,3.)),clamp(.45+(n-q)*3.2,0.,1.));c=mix(c,k,a*.92);
+float h=fract(sin(dot(floor(d.xz/(d.y+.3)*90.),vec2(12.98,78.23)))*43758.5);c+=vec3(.7,.85,1.)*step(.9975,h)*smoothstep(.35,.9,d.y)*(1.-a);
+c+=uSunC*(smoothstep(.9988,.9993,s)*5.+pow(s,700.)*2.);}return c;}
+// n 法線，e 往鏡頭，th 水多厚（0 很薄會透光），fo 白沫，w 位置
+vec3 sea(vec3 n,vec3 e,float th,float fo,vec3 w,float gl){float ne=max(dot(n,e),0.),f=.02+.98*pow(1.-ne,5.);vec3 r=reflect(-e,n);r.y=abs(r.y);vec3 v=-e;float bk=.30+1.0*pow(max(dot(v,uSun)*.5+.5,0.),4.);
+vec3 deep=vec3(.0010,.020,.068),mid=vec3(.0,.095,.190),aq=vec3(.010,.50,.52);float t=clamp(th,0.,1.);vec3 c=mix(mix(mid,aq*bk*(dot(uSunC,vec3(.16))+.12+uSunC*.05),pow(1.-t,2.)),deep,smoothstep(.18,.85,t));c*=.72+.42*max(n.y,0.)+.25*max(dot(n,uSun),0.);
+vec3 L=uPL-w;float d2=dot(L,L);L/=sqrt(d2)+1e-4;float at=1./(1.+d2*.045);c+=uPLC*.8*at*mix(vec3(.012,.022,.018),vec3(.05,.17,.13),1.-t)*(.45+.55*max(dot(n,L),0.));
+vec3 rs=sky(r,0.);float rl=dot(rs,vec3(.33));c=mix(c,mix(rs,rl*vec3(.42,1.02,1.45),.72),f*.50);vec3 h=normalize(uSun+e);c+=uSunC*pow(max(dot(n,h),0.),240.)*2.2*gl;c+=uPLC*at*pow(max(dot(n,normalize(L+e)),0.),140.)*.55*gl;
+vec3 fc=(uHor*.75+uZen*1.1+(uSunC*.45+vec3(.42,.55,.62))*(.05+.24*max(dot(n,uSun)*.5+.5,0.)))+uPLC*at*.16;return mix(c,fc,clamp(fo,0.,1.));}
+vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float l=length(d);vec3 h=sky(normalize(vec3(d.x,max(d.y,0.)*.3+l*.01,d.z)),0.);return mix(c,h,1.-exp(-l*l*.00016*HZ));}\n`;
+  // 海浪的形狀：a 是橫切面走到哪（0 前面的海，.6 浪尖，1 浪背後面），z 是沿著浪管
+  const WAVE = `uniform float uWa,uWz,uCurl;uniform vec4 uHit;
+float brk(float z){return clamp(smoothstep(6.,-10.,z-uWz)*uCurl,0.,1.);}
+vec3 prof(float a,float z){float b=brk(z),A=uWa*(1.-.45*smoothstep(-20.,-46.,z-uWz))*(1.-.30*smoothstep(4.,30.,z-uWz));float wb=sin(z*.55+uT*1.1)*.10+sin(z*1.37-uT*1.7)*.05+sin(z*3.1+uT*2.3)*.025;float fe=mix(1.80,-.42,b)+wb*2.2*b;vec2 c=vec2(0.,3.05),R=vec2(3.7,3.0),p;
+if(a<.2){float k=a/.2;p=vec2(mix(15.,0.,k),.05);}
+else if(a<.6){float k=(a-.2)/.4;float f=mix(4.712,fe,k);p=c+R*vec2(cos(f),sin(f));p.x+=b*b*1.5*smoothstep(.55,1.,k);p.y-=b*.5*smoothstep(.8,1.,k);}
+else{float w=(a-.6)/.4;vec2 tp=vec2(b*b*1.5,-b*.5);float k=min(w/.5,1.);float f=mix(fe,2.5,k),r=1.012+.33*pow(k,1.25);p=c+R*r*vec2(cos(f),sin(f))+tp*(1.-smoothstep(.0,.35,k));if(w>.5){float q=(w-.5)/.5;vec2 s=c+R*1.342*vec2(cos(2.5),sin(2.5));p=vec2(s.x-26.*q,s.y*exp(-q*4.9)*(1.-q*q)+.02);}}
+p.x+=(p.y-3.)*.24;p*=A;p.x+=wb*2.*smoothstep(0.,4.,p.y)+sin(z*.11)*.8*(1.-A*0.);p.y+=(sin(z*.9+p.x*.7+uT*1.3)+sin(z*1.7-p.x*1.1+uT*1.9)*.5)*.05*smoothstep(-14.,-2.,p.x+a*0.);
+vec3 o=vec3(p,z);if(uHit.w>0.){vec3 d=o-uHit.xyz;float q=dot(d,d);o.x+=uHit.w*2.6*exp(-q*.16)*step(a,.6);}return o;}\n`;
+  const waveVS = `precision highp float;uniform float uT;${WAVE}varying vec3 vL,vW,vN;varying vec2 vU;varying float vB,vS;void main(){float a=position.x,z=position.y+uWz,s=a>.5999?1.:-1.;a=clamp(a,0.,1.);vec3 p=prof(a,z);float e=a<.6?-.004:.004;if(a>.2&&a<.215)e=.004;vec3 da=(prof(a+e,z)-p)*sign(e),dz=prof(a,z+.12)-p;vec3 n=normalize(cross(da,dz));vL=p;vU=vec2(a,z);vB=brk(z);vS=uWa;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const waveFS = face => `${LIB}uniform vec4 uHit;uniform float uWz;uniform vec2 uGo;varying vec3 vL,vW,vN;varying vec2 vU;varying float vB,vS;void main(){float a=vU.x,z=vU.y;vec3 e=normalize(cameraPosition-vW),n=normalize(vN);
+float s=${face ? '(a-.2)/.4*12.' : '-(a-.6)*30.'};vec2 q=vec2((z+uGo.y)*.115+s*.018,s*.055-uT*.16);float n1=NZ(q).r,n2=NZ(q*vec2(3.1,1.3)+.3).g,n3=NZ(q*vec2(8.,3.2)+vec2(.1,-uT*.1)).b;vec2 E=vec2(.012,0.);
+float gx=(NZ(q+E.xy).r-n1)*5.+(NZ((q+E.xy)*vec2(3.1,1.3)+.3).g-n2)*2.2+(NZ((q+E.xy*.4)*vec2(8.,3.2)+vec2(.1,-uT*.1)).b-n3)*1.;float gy=(NZ(q+E.yx).r-n1)*3.+(NZ((q+E.yx)*vec2(3.1,1.3)+.3).g-n2)*1.2;
+vec3 tz=normalize(vec3(0.,0.,1.)-n*n.z),ta=cross(n,tz);vec2 qf=vec2((z+uGo.y)*.42,s*.30-uT*.22),qg=qf*2.7+vec2(uT*.11,.4);vec2 ed=vec2(.02,0.);float f0=NZ(qf).g*.6+NZ(qg).b*.4;float fx=NZ(qf+ed.xy).g*.6+NZ(qg+ed.xy*2.7).b*.4-f0,fy=NZ(qf+ed.yx).g*.6+NZ(qg+ed.yx*2.7).b*.4-f0;gx=gx*.55+fx*2.4;gy=gy*.6+fy*2.4;n=normalize(n+tz*gx*.42+ta*gy*.34);if(dot(n,e)<0.)n=normalize(n-e*dot(n,e)*1.3);
+${face ? `float h=clamp((a-.2)/.4,0.,1.),th=1.-smoothstep(.16,.98,h)*(.72+.28*vB);th+=(n1-.5)*.55*smoothstep(.1,.5,h);
+float tip=max(smoothstep(.90,1.,h)*vB,smoothstep(.955-.05*n3,1.,h)*.85);float n4=NZ(q*vec2(21.,6.)+.5).b;float str=smoothstep(.66,.92,n2*.55+n1*.35+tip*.42+smoothstep(.62,1.,h)*.05+(n4-.5)*.45);float col=smoothstep(-15.,-27.,z-uWz);float fo=str*(.15+.85*smoothstep(.45,1.,h))*.7+tip*smoothstep(.45,.85,n3*.6+n4*.5+tip*.35)*.85;fo=max(fo,col*smoothstep(.22,.55,n1*.5+n3*.6));fo=max(fo,smoothstep(.90,.99,h+(n4-.5)*.16+(n3-.5)*.08)*vB*(.55+.45*n4));
+float lace=smoothstep(.05,.0,abs(n1-.5)+abs(n4-.5)*.07)*smoothstep(.45,.65,n3)*(1.-smoothstep(.5,.9,h))*.45;fo=max(fo,lace*smoothstep(0.,.12,a-.03));float al=mix(1.,.74,smoothstep(.10,.55,h));al=mix(al,1.,fo);al*=smoothstep(.0,.13,a);`
+    : `float h=(a-.6)/.4,th=smoothstep(.0,.42,h)*.9+(n1-.5)*.4;float tip=max(smoothstep(.12,0.,h)*vB,smoothstep(.10+.05*n3,0.,h)*.85);float fo=tip*smoothstep(.3,.65,n3+tip*.45)*.95+smoothstep(.62,.9,n2*.5+n1*.35+n3*.22+smoothstep(.3,.1,h)*.08)*.5*smoothstep(.75,.2,h);fo=max(fo,smoothstep(.34,.06,h+(n3-.5)*.34+(n2-.5)*.2)*vB*(.6+.4*n3));float al=1.;`}
+if(uHit.w>0.||uHit.w<-.5){float d=length(vL-uHit.xyz),R=abs(uHit.w)*2.6;float k=smoothstep(R+1.5,R,d+n1*2.2)*smoothstep(R*.25,R*.9,d+n1);fo=max(fo,k*smoothstep(.35,.7,n3+k*.22));}
+vec3 c=sea(n,e,th,fo,vW,1.);c*=${face ? 'mix(.38,1.,smoothstep(-.35,.6,dot(normalize(vN),vec3(.8,.5,.2))+h*.5))' : '1.'};gl_FragColor=vec4(haze(c,vW),al);}`;
+  const ocVS = `precision highp float;uniform float uT,uChop,uWa,uLoc;uniform vec2 uGo;varying vec3 vW,vL;varying vec2 vF;varying float vK;
+vec3 g(vec2 p,vec2 d,float l,float a,float s){float k=6.2832/l,f=k*dot(d,p)-uT*s;return vec3(d*a*cos(f),a*sin(f));}
+void main(){vec4 w0=modelMatrix*vec4(position,1.);vec3 l=position;vec2 p=l.xz+uGo;float dm=1.-.92*uWa*smoothstep(-34.,-22.,l.x)*smoothstep(18.,10.,l.x);float far=exp(-dot(l.xz,l.xz)*.0002);vec3 o=(g(p,normalize(vec2(1.,.3)),13.,.30,1.1)+g(p,normalize(vec2(.7,-.6)),7.3,.17,1.6)+g(p,normalize(vec2(-.3,1.)),4.1,.085,2.2)+g(p,normalize(vec2(.9,.8)),2.3,.045,3.1))*uChop*dm*far;l+=vec3(-o.x*.6,o.z-.02-uWa*.10*(1.-dm),-o.y*.6);vL=l;vF=p;vK=o.z;vec4 w=modelMatrix*vec4(l,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const ocFS = `${LIB}uniform vec4 uFin,uRip;uniform float uChop,uDet;varying vec3 vW,vL;varying vec2 vF;varying float vK;
+float ht(vec2 p){return NZ(p*.055+uT*vec2(.010,.006)).r*1.5+NZ(p*.17-uT*vec2(.012,-.02)).g*.55+NZ(p*.52+uT*.03).b*.20;}
+void main(){vec3 e=normalize(cameraPosition-vW);vec3 gn=normalize(cross(dFdx(vW),dFdy(vW)));if(gn.y<0.)gn=-gn;vec2 p=vF*uDet;float E=.10,h0=ht(p),l=length(cameraPosition-vW);vec2 g=vec2(ht(p+vec2(E,0.))-h0,ht(p+vec2(0.,E))-h0)/E;float fd=1./(1.+l*l*.0011);
+float fo=smoothstep(.66,.95,NZ(vF*.07).g*.40+NZ(vF*.23+.2).r*.30+NZ(vF*.9).b*.32+vK*.40)*.6*uChop;vec2 rg=vec2(0.);
+if(uFin.w>0.){float bx=uFin.x-vL.x,wd=abs(vL.z-uFin.z);float v=(wd-max(bx,0.)*.24-.10),k=exp(-v*v*7./(1.+max(bx,0.)*.25))*smoothstep(-.5,.3,bx)*exp(-max(bx,0.)*.075);float n=NZ(vF*.33).b*.45+NZ(vF*1.3).b*.55;fo+=uFin.w*(k*1.25*smoothstep(.25,.7,n+k*.35)+exp(-wd*wd*2.4)*smoothstep(-.1,.8,bx)*exp(-max(bx,0.)*.16)*smoothstep(.35,.75,n+.12));rg.y+=sign(vL.z-uFin.z)*k*uFin.w*.9;}
+if(uRip.w>0.){vec2 d=vL.xz-uRip.xy;float r=length(d)*uDet;float q=sin(r*7.-uT*7.)*exp(-r*.55);rg+=d/max(length(d),.01)*q*.32;float R=uRip.z*uDet;float k=exp(-pow((r-R)*1.6,2.))*uRip.w;fo+=k*smoothstep(.25,.6,NZ(vF*uDet*.5).b+k*.3)*1.4;fo+=exp(-r*r*2.2)*smoothstep(.4,.7,NZ(vF*uDet*.9+uT*.05).b)*.7;}
+vec3 n=normalize(gn+vec3(-g.x*.42*fd-rg.x,0.,-g.y*.42*fd-rg.y));float th=.80-vK*.75*uChop-(h0-1.1)*.25;vec3 c=sea(n,e,th,fo,vW,1.);gl_FragColor=vec4(haze(c,vW),1.);}`;
+  const skFS = `${LIB}varying vec3 d;void main(){vec3 q=normalize(d);gl_FragColor=vec4(q.y<0.?sky(vec3(q.x,.001,q.z),0.):sky(q,1.),1.);}`;
+  // 水霧和水珠：一團一團的軟點，被背後的光照亮
+  const PT = 'attribute vec4 aR,aS;precision highp float;uniform float uT,uPx,uB,uWz,uWa,uAmt,uSc,uCurl;uniform vec3 uBp,uBd;varying float vA,vK,vR;varying vec2 vD;';
+  const ptFS = `${LIB}varying float vA,vK,vR;varying vec2 vD;void main(){vec2 q=gl_PointCoord-.5;if(vK>.5){vec2 D=normalize(vD+1e-4);q=vec2(dot(q,vec2(D.x,-D.y)),dot(q,vec2(D.y,D.x)));q.y*=mix(1.3,5.5,step(.12,vR));q.y*=1.+.9*q.x;}float r=length(q)*2.;if(r>1.)discard;float s=vR*6.2832,co=cos(s),si=sin(s);vec2 k=mat2(co,si,-si,co)*q;float n=NZ(k*.32+vR).r*.6+NZ(k*.9+vR*3.).b*.5;float a=mix(smoothstep(1.,.15,r)*smoothstep(.30,.78,n+.22-r*.20),smoothstep(1.,.3,r),vK)*vA;vec3 c=(uHor+uZen)*.75+(uSunC*.40+vec3(.46,.62,.70))*(.30+.30*(.5-q.y))+uPLC*.018;c*=mix(vec3(.85,1.02,1.08),vec3(1.7),vK);gl_FragColor=vec4(c,a);}`;
+  const mistVS = `${PT}void main(){float q=fract(uT*(.16+.12*aR.w)+aR.x),z=mix(uWz+3.,uWz-30.,aR.y),b=smoothstep(6.,-10.,z-uWz)*uCurl;vec3 c;float sz;
+if(aS.x<.62){c=vec3(.6+aS.y*1.2,6.1,z);c+=vec3(-q*(4.+5.*aS.z),q*(1.6+1.8*aS.w)-q*q*1.4,q*1.5);vA=.32*smoothstep(0.,.10,q)*(1.-q)*(.55+.45*b);sz=.7+2.0*q+aS.z*.7;}
+else{float l=smoothstep(-7.,-11.,z-uWz);float an=aS.y*3.14;c=vec3(4.4+cos(an)*q*3.,.1+sin(an)*q*(3.+4.*aS.w)-q*q*3.,z);vA=.34*l*smoothstep(0.,.06,q)*(1.-q);sz=.9+2.4*q;}
+c*=uWa;vK=0.;vR=fract(aS.w+aR.z*7.);vA*=uAmt;vec4 p=modelViewMatrix*vec4(c,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(uPx*sz*uSc/max(.4,-p.z),1.,420.);vD=vec2(0.);vA*=smoothstep(.6,3.,-p.z/uSc);}`;
+  // 鯊魚撞出來的水花：從 uBp 往 uBd 方向噴，uB 是過了幾秒
+  const bstVS = `${PT}void main(){vec3 d=normalize(uBd),s=normalize(cross(d,vec3(.01,.2,1.))),w=cross(d,s);float a=aR.x*6.2832,k=step(.30,aS.z),v=mix(3.,13.,aR.y)*mix(.75,1.,k),sp=mix(.25,1.15,aR.z);float t=uB*(.85+.3*aS.y);vec3 c=uBp+(s*cos(a)+w*sin(a))*(1.+aS.w*.9)+(d+(s*cos(a)+w*sin(a))*sp)*v*(1.-exp(-t*1.7))/1.7+vec3(0.,-4.4*t*t,0.);vK=k;vA=smoothstep(0.,.03,uB)*(1.-smoothstep(.9,2.3,t*(.7+aS.x*.9)))*mix(.05,.9,k)*uAmt*smoothstep(-.6,.3,c.y);vR=fract(aS.w*5.+aR.w);float sz=mix((.5+1.1*aS.x)*(1.+t*1.1),.10+.26*aS.x*aS.x,k);if(k>.5&&vR<.12)sz*=.45;vec3 ve=(d+(s*cos(a)+w*sin(a))*sp)*v*exp(-t*1.7)+vec3(0.,-8.8*t,0.);vec4 p=modelViewMatrix*vec4(c,1.);vec4 p2=modelViewMatrix*vec4(c+ve*.02,1.);vD=p2.xy/-p2.z-p.xy/-p.z;gl_Position=projectionMatrix*p;vA*=mix(1.,smoothstep(1.5,5.,-p.z/uSc),k);gl_PointSize=clamp(uPx*sz*uSc/max(.4,-p.z),1.,420.);}`;
+  // 水冠：撞破水面時張開的一片一片水膜
+  const crVS = `precision highp float;uniform float uT,uB;uniform vec3 uBp,uBd;uniform sampler2D uNz;varying vec3 vW,vN;varying vec2 vU;
+vec3 P(float a,float v){vec3 d=normalize(uBd),s=normalize(cross(d,vec3(.01,.2,1.))),w=cross(d,s);float n=texture2D(uNz,vec2(a*2.,.3)).r,m=texture2D(uNz,vec2(a*7.,.7)).b;float g=1.-exp(-uB*2.6);vec3 q=s*cos(a*6.2832)+w*sin(a*6.2832);float L=v*(2.2+5.6*n+1.4*m)*g;vec3 c=uBp+q*(1.05+g*.9+L*(.38+.30*v))+d*(L*(1.-.25*v)-.5);c.y-=uB*uB*(1.2+2.6*v);return c;}
+void main(){float a=position.x,v=position.y;vec3 p=P(a,v);vN=normalize(mat3(modelMatrix)*normalize(cross(P(a+.004,v)-p,P(a,v+.03)-p)));vU=vec2(a,v);vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const crFS = `${LIB}uniform float uB;varying vec3 vW,vN;varying vec2 vU;void main(){float n=NZ(vec2(vU.x*5.,vU.y*.5-uB*.25)).r,m=NZ(vec2(vU.x*15.,vU.y*1.3-uB*.4)).b;float ed=n*.62+m*.42-(vU.y*.42+uB*.42)+.10;if(ed<.24)discard;vec3 e=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,e)<0.)N=-N;N=normalize(N+vec3(m-.5,n-.5,m-n)*.9);float fo=smoothstep(.45,1.,vU.y+m*.35-.15)*smoothstep(.35,.7,m)*.9+smoothstep(.66,.85,m)*.3;vec3 c=sea(N,e,.18+.3*n,fo,vW,.6);gl_FragColor=vec4(c,mix(.50,.9,fo)*smoothstep(1.7,.9,uB)*smoothstep(.24,.40,ed));}`;
+
+  // 繞著人往上捲的水流
+  const clVS = `precision highp float;uniform float uT,uCo;uniform sampler2D uNz;varying vec3 vW,vN;varying vec2 vU;
+vec3 C(float a){float t=-1.35+a*4.5+sin(uT*.8)*.12,y=1.30*pow(a,.9)+sin(a*9.-uT*2.2)*.05;float r=.74-.12*a+sin(a*13.-uT*3.)*.03;return vec3(sin(t)*r,y,cos(t)*r);}
+vec3 P(float a,float v){vec3 c=C(a),T=normalize(C(a+.01)-c),N=normalize(vec3(c.x,0.,c.z)),B=cross(T,N);float n=texture2D(uNz,vec2(a*1.6-uT*.35,v*.5)).r,m=texture2D(uNz,vec2(a*5.-uT*.9,v)).b;float w=.078*pow(max(0.,sin(3.1416*min(1.,.04+a*.96))),.55)*(.45+n*1.0+m*.35)*smoothstep(a-.12,a+.05,uCo);float q=v*6.2832;return c+(N*cos(q)*.62+B*sin(q)*1.5)*w;}
+void main(){float a=position.x,v=position.y;vec3 p=P(a,v);vN=normalize(mat3(modelMatrix)*normalize(cross(P(a,v+.02)-p,P(a+.006,v)-p)));vU=vec2(a,v);vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const clFS = `${LIB}uniform float uCo;varying vec3 vW,vN;varying vec2 vU;void main(){float n=NZ(vec2(vU.x*4.-uT*.8,vU.y*1.)).r,m=NZ(vec2(vU.x*14.-uT*1.9,vU.y*2.)).b;if(n*.6+m*.5<.20+.26*smoothstep(.72,1.,vU.x)+.8*smoothstep(uCo-.02,uCo+.04,vU.x))discard;vec3 e=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,e)<0.)N=-N;N=normalize(N+vec3(m-.5,n-.5,n-m)*.9);float ed=1.-max(dot(N,e),0.);float fo=smoothstep(.60,.80,m)*.55+smoothstep(.70,.95,vU.x)*.3;vec3 c=sea(N,e,.12+.25*n,fo,vW,.7);gl_FragColor=vec4(c,mix(mix(.30,.85,ed*ed),.95,fo));}`;
+
+  const make = o => {
+    const tx = G.Epic.noise.t || (G.Epic.noise.t = G.Epic.noise()), lite = !!G.q.lite, root = new THREE.Group();
+    const U = { uNz: u(tx), uT: u(0), uSun: u(V3(-.55, .10, -.83).normalize()), uSunC: u(V3(2.4, 1.25, .5)), uZen: u(V3(.006, .030, .125)), uHor: u(V3(.050, .20, .33)), uPL: u(V3()), uPLC: u(V3()), uWa: u(1), uWz: u(0), uCurl: u(1), uHit: u(new THREE.Vector4(0, 0, 0, 0)), uFin: u(new THREE.Vector4(0, 0, 0, 0)), uRip: u(new THREE.Vector4(0, 0, 0, 0)), uChop: u(1), uDet: u(1), uGo: u(new THREE.Vector2(0, 0)), uPx: u(800), uB: u(0), uBp: u(V3()), uBd: u(V3(1, .5, 0)), uAmt: u(1), uSc: u(o.scale || 1), uCo: u(0) };
+    const M = (vs, fs, q) => new THREE.ShaderMaterial(Object.assign({ uniforms: U, vertexShader: vs, fragmentShader: '#define HZ ' + (1 / Math.pow(o.scale || 1, 2)).toFixed(3) + '\n' + fs, extensions: { derivatives: true } }, q)), add = (g, m, r) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = r; root.add(q); return q; };
+    const grid = (as, zs) => { const g = new THREE.BufferGeometry(), P = [], I = [], n = zs.length; for (const a of as) for (const z of zs) P.push(a, z, 0); for (let i = 0; i < as.length - 1; i++) for (let j = 0; j < n - 1; j++) { const k = i * n + j; I.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
+    const nz = lite ? 90 : 150, zs = Array.from({ length: nz }, (_, i) => { const k = i / (nz - 1) * 2 - 1; return -10 + k * (18 + 38 * k * k); }), lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+    const R = { root, U, sky: add(new THREE.SphereGeometry(400, 32, 20), M('varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position.z=gl_Position.w*.9999;}', skFS, { side: THREE.BackSide, depthWrite: false }), -6) };
+    { const n = lite ? 120 : 190, c = Array.from({ length: n }, (_, i) => { const k = i / (n - 1) * 2 - 1; return k * (16 + 280 * Math.pow(Math.abs(k), 4)); }), g = grid(c, c), p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) { p[i + 2] = p[i + 1]; p[i + 1] = 0; } R.sea = add(g, M(ocVS, ocFS, { side: THREE.DoubleSide }), -4); }
+    R.back = add(grid([...lin(.6, .8, 26), ...lin(.8, 1, 20).slice(1)], zs), M(waveVS, waveFS(false), { side: THREE.DoubleSide }), -3);
+    R.face = add(grid([...lin(0, .2, 12), ...lin(.2, .6, 54).slice(1)], zs), M(waveVS, waveFS(true), { side: THREE.DoubleSide, transparent: true }), 2);
+    const pts = (n, vs, r) => { const g = new THREE.BufferGeometry(), f = () => { const a = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) a[i] = Math.random(); return new THREE.BufferAttribute(a, 4); }; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aR', f()); g.setAttribute('aS', f()); const q = new THREE.Points(g, M(vs, ptFS, { transparent: true, depthWrite: false })); q.frustumCulled = false; q.renderOrder = r; root.add(q); return q; };
+    R.mist = pts(lite ? 220 : 420, mistVS, 3); R.bst = pts(lite ? 260 : 560, bstVS, 5); R.crown = add(grid(lin(0, 1, lite ? 80 : 130), lin(0, 1, 16)), M(crVS, crFS, { side: THREE.DoubleSide, transparent: true, depthWrite: false }), 4);
+    { const g = grid(lin(0, 1, lite ? 90 : 150), lin(0, 1, 13)); R.coil = new THREE.Mesh(g, M(clVS, clFS, { transparent: true })); R.coil.frustumCulled = false; R.coil.renderOrder = 6; R.coil.visible = false; }
+    R.wave = v => { R.back.visible = R.face.visible = R.mist.visible = v; if (!v) U.uWa.value = 0; }; R.burst = v => { R.bst.visible = R.crown.visible = v >= 0; U.uB.value = Math.max(0, v); }; R.burst(-1); return R;
+  };
+  return { make };
+})();

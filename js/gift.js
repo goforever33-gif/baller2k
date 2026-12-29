@@ -1,0 +1,84 @@
+'use strict';
+// 聖誕倒數禮物：12 月 1 日到 1 月 6 日，每天可以拆一盒。送什麼在 util.js 的 G.GIFTS
+{
+  const { sin, cos, min, max, PI, abs } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), sg = (s, a, b) => smooth((s - a) / (b - a));
+  const std = (c, o) => G.hook(new THREE.MeshStandardMaterial(Object.assign({ color: G.lin(c), roughness: .45 }, o))), M = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); return q; };
+
+  // 禮物盒：四片牆各自往外倒，蓋子飛走。聖誕 Boyce 登場也用這個
+  G.giftBox = () => {
+    const box = new THREE.Group(), bw = 1.16, bh = 1.12, wm = std('#0f8a4a'), gm = std('#ffd24a', { roughness: .3 }), lm = std('#e0182c'); box.wall = [];
+    for (let i = 0; i < 4; i++) { const p = new THREE.Group(), h = new THREE.Group(); p.rotation.y = i * PI / 2; h.position.z = bw / 2; h.add(M(new THREE.BoxGeometry(bw, bh, .035), wm, 0, bh / 2, 0), M(new THREE.BoxGeometry(.18, bh, .045), gm, 0, bh / 2, .003)); p.add(h); box.add(p); box.wall.push(h); }
+    const l = box.lid = new THREE.Group(); l.add(M(new THREE.BoxGeometry(bw + .12, .17, bw + .12), lm), M(new THREE.BoxGeometry(.18, .18, bw + .13), gm), M(new THREE.BoxGeometry(bw + .13, .18, .18), gm)); for (const k of [-1, 1]) { const t = M(new THREE.TorusGeometry(.13, .042, 10, 22), gm, k * .16, .19, 0); t.scale.set(1.25, .8, 1.5); t.rotation.z = k * .35; l.add(t); } l.add(M(new THREE.SphereGeometry(.07, 14, 10), gm, 0, .13, 0)); box.add(l); return box;
+  };
+  // 先抖四下，到 hit 就打開
+  G.giftPose = (box, s, hit) => {
+    const h = s - hit, L = box.lid; let y = 0, z = 0; for (const [a, d, p] of [[.1, .16, .05], [.4, .16, .09], [.68, .14, .13], [.88, .12, .17]]) { const u = (s - a) / d; if (u > 0 && u < 1) y = p * sin(u * PI); } if (h < 0) z = sin(s * 46) * .035 * sg(s, .2, 1.15); box.position.set(0, y, 0); box.rotation.set(0, .42, z); box.scale.set(1, h < 0 ? 1 - .1 * sg(s, 1.02, 1.18) : 1, 1);
+    const f = h > 0 ? cl(h / .42) : 0, e = f < 1 ? f * f : 1 - .05 * sin(min(1, (h - .42) / .25) * PI); for (const w of box.wall) w.rotation.x = e * PI / 2 * .985; L.visible = h < 1.3; if (h > 0) { L.position.set(1.5 * h, 1.2 + 5.6 * h - 4.9 * h * h, -1.6 * h); L.rotation.set(-3 * h, h * 2, -5 * h); } else { L.position.set(0, 1.2, 0); L.rotation.set(0, 0, 0); }
+  };
+
+  const HIT = 1.2, SHOW = 2.05, CC = ['#ff2f3f', '#2fe07a', '#ffffff', '#ffd24a'];
+  let S = null, cam, box, sky, rays, shade, tix, coins, ball, conf, snow, cp = [], sp, sm, U, spin;
+  const ticketTex = () => { const c = G.cv(512, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 512, 256); g.addColorStop(0, '#ffe07a'); g.addColorStop(.5, '#ffb81e'); g.addColorStop(1, '#ff9a1e'); x.fillStyle = g; x.beginPath(); x.moveTo(24, 8); x.lineTo(488, 8); x.lineTo(504, 24); x.lineTo(504, 92); x.arc(504, 128, 36, -PI / 2, PI / 2, true); x.lineTo(504, 232); x.lineTo(488, 248); x.lineTo(24, 248); x.lineTo(8, 232); x.lineTo(8, 164); x.arc(8, 128, 36, PI / 2, -PI / 2, true); x.lineTo(8, 24); x.fill(); x.strokeStyle = '#c8142a'; x.lineWidth = 9; x.setLineDash([16, 12]); x.beginPath(); x.moveTo(146, 24); x.lineTo(146, 232); x.stroke(); x.setLineDash([]); x.fillStyle = '#c8142a'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 17 : 40, a = i * PI / 5; x.lineTo(92 + sin(a) * r, 128 - cos(a) * r); } x.fill(); x.font = '900 86px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('抽獎券', 316, 134); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  const dot = () => { const c = G.cv(32), x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.45, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); };
+  const O = new THREE.Object3D(), T1 = new THREE.Vector3();
+
+  const make = () => {
+    U = { t: { value: 0 }, k: { value: 0 } }; S = new THREE.Scene(); S.fog = new THREE.Fog(0x05030c, 1, 1000); cam = new THREE.PerspectiveCamera(34, 1, .1, 120);
+    const key = new THREE.DirectionalLight(G.lin('#fff0dc'), 1.9), r1 = new THREE.DirectionalLight(G.lin('#7ab8ff'), 1.9), r2 = new THREE.DirectionalLight(G.lin('#ff9a6a'), 1.2); key.position.set(-2, 3.4, 4); r1.position.set(4, 2, -3); r2.position.set(-4, 1.4, -2); S.add(key, r1, r2, new THREE.HemisphereLight(G.lin('#cfe0ff'), G.lin('#4a5a80'), .85));
+    const add = (g, m, ro) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = ro || 0; S.add(q); return q; }, sh = (vs, fs, o) => new THREE.ShaderMaterial(Object.assign({ uniforms: U, vertexShader: vs, fragmentShader: fs + G.TAIL + '}' }, o)), UV = 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+    // 夜空：下面有城市的暖光，加上慢慢閃的光點
+    sky = add(new THREE.SphereGeometry(60, 32, 20), sh('varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', `varying vec3 d;uniform float t,k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+void main(){vec3 n=normalize(d);float y=n.y;vec3 c=mix(vec3(.030,.085,.17),vec3(.006,.014,.05),smoothstep(-.02,.5,y));c+=vec3(.26,.10,.05)*exp(-abs(y+.01)*11.)*.55;vec2 q=vec2(atan(n.x,-n.z)*7.,y*13.);for(int i=0;i<2;i++){vec2 g=floor(q),f=fract(q)-.5;float r=h(g+float(i)*7.);vec2 o=(vec2(h(g+3.),h(g+9.))-.5)*.5;float e=length(f-o),R=.10+.13*r;float b=smoothstep(R,R-.05,e)*step(.62,r)*smoothstep(4.6,.6,q.y)*step(-.2,q.y);vec3 z=r>.9?vec3(1.,.16,.12):r>.76?vec3(1.,.62,.22):vec3(.16,.8,.4);c+=z*b*(.10+.10*sin(t*1.4+r*40.));q=q*1.6+3.7;}
+c+=vec3(.5,.28,.1)*k*exp(-length(n.xy-vec2(0.,.08))*4.)*.5;gl_FragColor=vec4(c,1.);`, { side: THREE.BackSide, depthWrite: false }), -3);
+    // 雪地
+    const gd = add(new THREE.CircleGeometry(40, 48).rotateX(-PI / 2), sh('varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', 'varying vec3 w;uniform float k;void main(){float r=length(w.xz);float a=sin(w.x*1.3+sin(w.z*.9))*sin(w.z*1.7+w.x*.4);vec3 c=mix(vec3(.30,.42,.66),vec3(.030,.075,.15),smoothstep(1.,13.,r));c*=.94+.07*a;c+=vec3(.62,.34,.12)*exp(-r*r*.22)*(.28+.8*k);gl_FragColor=vec4(c,1.);'), -2); gd.position.y = -.01;
+    // 兩邊的聖誕樹
+    { const lf = std('#12663c', { roughness: .8 }), sn = std('#eef5ff', { roughness: .9 }), tk = std('#5a3420', { roughness: .9 }), hot = c => new THREE.MeshBasicMaterial({ color: G.lin(c).multiplyScalar(1.7), fog: false }), bm = ['#ff3b4e', '#ffd24a', '#5ad8ff'].map(hot), bg = new THREE.SphereGeometry(.05, 8, 6), R = G.rng(5);
+      for (const [x, z, k] of [[-3.1, -2.6, 1.1], [3.3, -2.9, 1.2], [-5.2, -5.2, 1.55], [5.5, -5.4, 1.5], [-1.7, -7.4, 1.25], [1.9, -7.8, 1.35], [-7.6, -3.2, 1.3], [7.8, -3.4, 1.3]]) { const t = new THREE.Group(); t.add(M(new THREE.CylinderGeometry(.1, .13, .4, 8), tk, 0, .2, 0)); for (let i = 0; i < 3; i++) { const r = .86 - i * .23, y = .78 + i * .56; t.add(M(new THREE.ConeGeometry(r, .98, 14), lf, 0, y, 0), M(new THREE.ConeGeometry(r * .62, .56, 14), sn, 0, y + .24, 0)); for (let j = 0; j < 7; j++) { const a = j / 7 * TAU + i, q = r * .93; t.add(M(bg, bm[R.i(0, 2)], cos(a) * q, y - .4, sin(a) * q)); } } t.add(M(new THREE.OctahedronGeometry(.13), hot('#ffd24a'), 0, 2.48, 0)); t.position.set(x, 0, z); t.scale.setScalar(k); S.add(t); } }
+    shade = add(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: dot(), color: 0x050c22, transparent: true, opacity: .55, depthWrite: false, fog: false }), -1); shade.position.y = .004;
+    rays = add(new THREE.PlaneGeometry(1, 1), sh(UV, 'varying vec2 u;uniform float t,k;void main(){vec2 p=u*2.-1.;float r=length(p),a=atan(p.y,p.x);float b=pow(.5+.5*cos(a*9.+t*.7),4.)+.6*pow(.5+.5*cos(a*14.-t*1.1),7.);float v=b*smoothstep(1.,.1,r)*.5+smoothstep(.6,0.,r)*.42;gl_FragColor=vec4(vec3(1.,.72,.28)*v*k,1.);', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 1); rays.scale.setScalar(4.4); rays.position.set(0, 1.72, -.8);
+    box = G.giftBox(); S.add(box); spin = new THREE.Group(); S.add(spin);
+    const tm = G.hook(new THREE.MeshStandardMaterial({ map: ticketTex(), alphaTest: .5, side: THREE.DoubleSide, roughness: .42, emissive: G.lin('#ffb020'), emissiveIntensity: .16 })), tg = new THREE.PlaneGeometry(.92, .46); tix = Array.from({ length: 10 }, () => { const m = M(tg, tm); spin.add(m); return m; });
+    const cg = new THREE.CylinderGeometry(.17, .17, .035, 26).rotateX(PI / 2), cr = new THREE.TorusGeometry(.155, .022, 8, 26), cm = std('#ffc42e', { roughness: .28, metalness: .25, emissive: G.lin('#d8860e'), emissiveIntensity: .3 }); coins = Array.from({ length: 10 }, () => { const g = new THREE.Group(); g.add(M(cg, cm), M(cr, cm, 0, 0, .018), M(cr, cm, 0, 0, -.018)); spin.add(g); return g; });
+    ball = M(new THREE.SphereGeometry(.36, 48, 32), G.ballMatl()); G.dressBall(ball.material, 'bxmas'); spin.add(ball);
+    conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075, .05), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), 120); conf.frustumCulled = false; CC.map(c => G.lin(c)).forEach((c, k) => { for (let i = k; i < 120; i += 4) conf.setColorAt(i, c); }); S.add(conf);
+    sp = new Float32Array(170 * 3); for (let i = 0; i < 170; i++) { sp[i * 3] = (Math.random() - .5) * 11; sp[i * 3 + 1] = Math.random() * 5; sp[i * 3 + 2] = Math.random() * 7 - 4; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sp, 3)); snow = new THREE.Points(g, sm = new THREE.PointsMaterial({ map: dot(), size: .075, transparent: true, opacity: .9, depthWrite: false, fog: false })); snow.frustumCulled = false; snow.renderOrder = 2; S.add(snow);
+  };
+  const burst = () => { cp = Array.from({ length: 120 }, () => { const a = Math.random() * TAU, v = .5 + Math.random() * 2; return { x: cos(a) * .2, y: .7, z: sin(a) * .2, vx: cos(a) * v, vy: 3 + Math.random() * 4.2, vz: sin(a) * v * .8, a: Math.random() * 6, w: 4 + Math.random() * 9 }; }); };
+  // 拿到的東西從盒子裡升起來
+  const prize = (p, h, t) => {
+    const e = h <= 0 ? 0 : 1 - Math.pow(1 - cl(h / .75), 3), s = h <= 0 ? .0001 : cl(h / .35) * (1 + .22 * sin(cl((h - .3) / .5) * PI)); spin.visible = h > 0 && !!p; if (!spin.visible) return; spin.position.set(0, .55 + e * 1.17 + sin(t * 2) * .035, .15 * e); spin.scale.setScalar(s); spin.rotation.set(0, (1 - e) * 5, 0);
+    tix.forEach((m, i) => { m.visible = p.k === 't' && i < p.n; if (m.visible) { const q = i - (p.n - 1) / 2, w = p.n > 3 ? .17 : .42; m.position.set(q * w * .9, -abs(q) * abs(q) * w * .06, i * .022); m.rotation.set(0, sin(t * 1.5) * .22, -q * w * .55 - .08); } });
+    coins.forEach((m, i) => { const n = p.n > 50 ? 10 : 6; m.visible = p.k === 'c' && i < n; if (m.visible) { const a = i / n * TAU + t * .8; m.position.set(cos(a) * .5, sin(a * 2 + t) * .09 + (i % 2 ? .17 : -.13), sin(a) * .34); m.rotation.y = t * 2.6 + i; } });
+    ball.visible = p.k === 'b'; ball.rotation.set(.25, t * .9, .18);
+  };
+
+  G.GiftUI = x => {
+    const { $, mem, A, ui, txt, show } = x, P = G.GIFTS; let on = false, s = 0, mode = 'idle', got = null, T = 0, keep = null, shk = 0, seen = 0;
+    const word = p => p.k === 't' ? `抽獎券 ${p.n} 張` : p.k === 'c' ? `代幣 ${p.n}` : '聖誕籃球', brief = p => p.k === 't' ? `券 ${p.n}` : p.k === 'c' ? `幣 ${p.n}` : '籃球';
+    const badge = () => { const y = G.xmas(); show($('bGift'), y); if (y) { const w = G.giftReady(); $('bGift').classList.toggle('new', w); txt($('bGift').lastElementChild, w ? '拆禮物' : '明天再拆'); } };
+    const view = () => {
+      const L = G.giftDays(), d = G.today(), i = L.indexOf(d), ready = G.giftReady(), left = L.length - i - 1, g = $('xDays'), f = L.findIndex(k => mem.xg[k] != null), st0 = cl(max(i - 4, f < 0 ? i : min(f, i)), 0, L.length - 14); seen = d; g.textContent = '';
+      for (const k of L.slice(st0, st0 + 14)) { const e = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), p = P[mem.xg[k]], past = k < d; b.textContent = `${Math.floor(k / 100) % 100}/${k % 100}`; n.textContent = p ? brief(p) : k === d ? '今天' : past ? '－' : '？'; e.className = p ? 'ok' : k === d ? 'now' : past ? 'off' : ''; if (k === d) e.setAttribute('aria-current', 'date'); e.append(b, n); g.append(e); }
+      const own = mem.own.includes('bxmas'), n = L.filter(k => P[mem.xg[k]]).length; txt($('xTip'), !G.xmas() ? '今年的禮物發完了，明年聖誕再來拆' : ready ? own ? '點禮物盒打開，裡面是抽獎券或代幣' : `點禮物盒打開。裡面是抽獎券、代幣或聖誕籃球${n < 3 ? `，拆到第 ${G.GIFTBALL} 盒一定有籃球` : '，這一盒一定是籃球'}` : left ? `明天可以再拆一盒，到 1 月 6 日還有 ${left} 盒` : '今年的禮物都拆完了，明年聖誕再來');
+      $('xBox').disabled = !ready || mode !== 'idle';
+    };
+    const card = () => { const p = got, e = $('xGet'); show(e, !!p); if (!p) return; txt($('xNm'), word(p)); txt($('xSub'), p.k === 't' ? '已經放進抽卡裡' : p.k === 'c' ? '可以到商店買東西' : '整隊都用這顆打，商店也換得回來'); txt($('xGo'), p.k === 't' ? '去抽卡' : p.k === 'c' ? '去商店' : mem.ball === 'bxmas' ? '已經換上了' : '換上這顆球'); $('xGo').disabled = p.k === 'b' && mem.ball === 'bxmas'; };
+    const lens = () => { const st = x.st(), as = st.W0 / st.H0, r = mode === 'idle' ? 0 : sg(s, HIT - .1, SHOW), por = as < 1.1; cam.aspect = as; cam.fov = por ? cl(34 * 1.25 / as * .8, 34, 62) : 34; cam.position.set(sin(T * .3) * .12, 1.5 + .1 * r, 5.4 - .15 * r); if (shk > 0 && !mem.set.calm) { cam.position.x += (Math.random() - .5) * .07 * shk; cam.position.y += (Math.random() - .5) * .07 * shk; } cam.updateProjectionMatrix(); cam.lookAt(0, por ? .95 : .62 + .36 * r, 0); cam.updateMatrixWorld(); sky.position.copy(cam.position); rays.quaternion.copy(cam.quaternion); };
+    const draw = dt => {
+      if (!on) return; T += dt; const s0 = s, hit = v => mode === 'open' && s0 < v && s >= v, st = x.st(); if (mode === 'open') s += dt; shk = max(0, shk - dt * 4);
+      if (mode === 'idle') { const w = T % 2.6, k = sg(w, 1.5, 1.7) * (1 - sg(w, 2.1, 2.3)); G.giftPose(box, 0, HIT); box.rotation.y = .42 + sin(T * .7) * .1; box.rotation.z = sin(T * 34) * .03 * k; box.position.y = .05 * abs(sin(w * 9)) * k; } else G.giftPose(box, s, HIT);
+      for (const [t, k, v, r, q] of [[.1, 'bounce', .6, .8, .2], [.4, 'bounce', .7, .95, .3], [.68, 'bounce', .8, 1.1, .4], [.88, 'bounce', .9, 1.25, .5], [HIT, 'boom', .8, 1.2, 1.4], [HIT + .01, 'whoosh', 1, 1.1, 0], [HIT + .35, 'perfect', .8, 1, 0], [HIT + .5, 'perfect', .8, 1.26, 0], [HIT + .65, 'perfect', .9, 1.5, 0]]) if (hit(t)) { A.play(k, v, r); shk = max(shk, q); }
+      if (hit(HIT)) burst(); if (hit(SHOW)) { A.play(got.k === 'c' ? 'coins' : 'ach', .9); show($('xGet'), true); card(); view(); if (!x.touch()) $('xGo').focus({ preventScroll: true }); }
+      const h = mode === 'idle' ? -1 : s - HIT; U.t.value = T; U.k.value = h > 0 ? cl(h / .4) * (.75 + .5 * Math.exp(-h * 2)) : 0; rays.visible = h > 0; shade.material.opacity = h > 0 ? .3 : .55; prize(got, h, T);
+      conf.visible = cp.length > 0; if (cp.length) { cp.forEach((q, i) => { q.vy -= 5.5 * dt; q.vx *= 1 - 1.2 * dt; q.vz *= 1 - 1.2 * dt; if (q.vy < -.9) q.vy = -.9; q.x += (q.vx + sin(T * 3 + i) * .25) * dt; q.y = max(.012, q.y + q.vy * dt); q.z += q.vz * dt; const dn = q.y <= .013; if (dn) q.vx = q.vz = 0; else q.a += q.w * dt; O.position.set(q.x, q.y, q.z); O.rotation.set(dn ? -PI / 2 : q.a, dn ? 0 : q.a * .7, q.a); O.updateMatrix(); conf.setMatrixAt(i, O.matrix); }); conf.instanceMatrix.needsUpdate = true; }
+      for (let i = 0; i < 170; i++) { const j = i * 3; sp[j + 1] -= dt * (.35 + (i % 7) * .06); sp[j] += sin(T * .8 + i) * dt * .12; if (sp[j + 1] < 0) sp[j + 1] = 5; } snow.geometry.attributes.position.needsUpdate = true; sm.size = .075;
+      st.blur = 0; st.flash = h > 0 && !mem.set.calm ? .25 * (1 - cl(h / .2)) : 0; lens(); st.time = T; st.render(); if (mode === 'idle' && seen !== G.today()) { view(); badge(); }
+    };
+    const open = () => { const st = x.st(); if (!S) make(); keep = [st.scene, st.cam, st.blur, st.flash]; st.scene = S; st.cam = cam; on = true; cp = []; const k = G.TEST ? null : mem.xg[G.today()]; got = k == null ? null : P[k]; mode = got ? 'done' : 'idle'; s = got ? 9 : 0; view(); card(); if (!x.touch() && mode === 'idle') setTimeout(() => on && $('xBox').focus({ preventScroll: true }), 0); };
+    const close = () => { if (!on) return; on = false; const st = x.st(); [st.scene, st.cam, st.blur, st.flash] = keep; keep = null; badge(); };
+    $('xBox').onclick = () => { if (!on || mode !== 'idle') return; const i = G.gift(); if (i == null) return view(); G.store.save(); /* 一點下去就存好，中途離開也不會不見 */ got = P[i]; mode = 'open'; s = 0; $('xBox').disabled = true; txt($('xTip'), ''); ui(); };
+    $('xGo').onclick = () => { if (!got) return; if (got.k === 'b') { ui(); mem.ball = 'bxmas'; G.store.save(); return card(); } x.go(got.k === 't' ? 'gacha' : 'shop'); };
+    return { get on() { return on; }, open, close, draw, badge };
+  };
+}

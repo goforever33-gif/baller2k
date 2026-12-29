@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BALLER2K</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,700;1,900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<style>
+/* 畫面鋪滿整個手機，按鈕和分數用安全邊距避開瀏海和 App 上方的按鈕。要留在這個檔案裡，不要搬進 game.css */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+/* 直放橫玩時畫面轉了 90 度：手機上緣在左手邊 */
+body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px)}
+#fit{position:fixed;inset:0;pointer-events:none;visibility:hidden}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="遊戲畫面"></canvas>
+<div id="load"><b>BALLER2K</b><i><u id="lbar"></u></i><span id="lmsg">正在布置球場</span></div>
+
+<main id="home" class="scr" hidden>
+  <button id="bGift" hidden><i></i><b>拆禮物</b></button>
+  <button id="hFs" class="fs" data-full aria-label="全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="b" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+  <header><h1>BALLER2K</h1><p>街頭三對三，<span id="hLen">先到 21 分的贏</span>。</p></header>
+  <section class="box">
+    <div class="row"><span>對手</span><div class="seg" id="sDiff" role="radiogroup" aria-label="難度"><button role="radio">簡單</button><button role="radio">普通</button><button role="radio">困難</button><button role="radio">魔王</button><button role="radio">傳說</button></div></div>
+    <div class="row"><span>比賽</span><div class="seg" id="sLen" role="radiogroup" aria-label="怎麼分勝負"><button role="radio">11 分</button><button role="radio">21 分</button><button role="radio">三分鐘</button></div></div>
+    <p id="hRec"></p>
+    <div class="pg"><button id="bPlay" class="go">開始比賽</button><button id="bGacha">抽卡<small id="bTk" hidden></small></button></div>
+    <div class="two"><button id="bSquad">編隊</button><button id="bTeam">角色<small id="bCard" hidden>選擇卡</small></button><button id="bKit">隊服</button><button id="bShop">商店</button>
+<button id="bGym">訓練場</button><button id="bPvp">兩人對戰</button></div>
+    <div class="three"><button id="bAch">成就</button><button id="bOpt">球場</button><button id="bTut">教學</button><button id="bSet">設定</button><button id="bNews">公告</button><button id="bFull" data-full>全螢幕</button></div>
+  </section>
+</main>
+
+<section id="team" class="scr side" hidden aria-label="角色">
+  <div class="panel">
+    <div class="top"><h2>角色</h2><button id="cSquad">去編隊</button><button class="x" data-back>完成</button></div>
+    <p id="tCard"><span><b>高階選擇卡 1 張</b>金框的角色，選一個直接解鎖</span><span class="ep"><b>史詩選擇卡 1 張</b>紫框的隱藏角色，選一個直接解鎖</span></p>
+    <div id="grid" class="grid" role="listbox" aria-label="所有角色"></div>
+    <div id="card">
+      <div class="nm"><img id="cFace" class="hd" alt=""><div><b id="cName"></b><em class="st" id="cStar"></em><span id="cPos"></span></div></div>
+      <button id="cPick" class="go sm"></button>
+      <p class="note" id="cWay" hidden></p>
+      <div id="cSks">
+        <div class="skb"><img id="cSkI" alt=""><p><small>大招</small><b id="cSkN"></b><span id="cSkD"></span></p></div>
+        <div class="skb sg" id="cSg" hidden><img id="cSgI" alt=""><p><small>專屬運球</small><b id="cSgN"></b><span id="cSgD"></span></p></div>
+      </div>
+      <p class="note" id="cLv"></p>
+      <dl id="cStat"></dl>
+      <p class="good" id="cGood"></p><p class="bad" id="cBad"></p>
+      <p class="note" id="tTip">防守看能力：「抄截」高，外線干擾強；「禁區」高，籃下干擾、火鍋、籃板強。</p>
+    </div>
+  </div>
+</section>
+
+<section id="squad" class="scr side" hidden aria-label="編隊">
+  <div class="panel">
+    <div class="top"><h2>編隊</h2><div class="seg" id="qTabs" role="radiogroup" aria-label="用哪一隊"></div><button id="bName" aria-label="改隊名"><span id="nNow"></span><small>改隊名</small></button><button class="x" data-back>完成</button></div>
+    <div id="qL">
+      <div id="qCards" role="radiogroup" aria-label="場上三個人"></div>
+      <div id="qAsk" hidden><b></b><button id="qNo" class="sm">先不換</button></div>
+      <dl id="qBars"></dl>
+      <p class="note" id="qTip"></p>
+      <div id="qBot"><button id="qAuto" class="sm">幫我排最強</button><button id="qSee" class="sm">看這個人的數據</button></div>
+    </div>
+    <div id="qPick">
+      <div class="qh"><h3 id="qHead"></h3><div class="seg" id="qRole" role="radiogroup" aria-label="只看哪種位置"></div></div>
+      <div id="qGrid" class="grid" role="listbox" aria-label="可以上場的角色"></div>
+    </div>
+  </div>
+</section>
+
+<section id="kit" class="scr side" hidden aria-label="隊服">
+  <div class="panel"><div class="top"><h2>隊服</h2><button class="x" data-back>完成</button></div>
+    <h3>花紋</h3><div class="opts jer" id="kSt" role="radiogroup" aria-label="花紋"></div>
+    <h3>配色</h3><div class="opts jer" id="kCo" role="radiogroup" aria-label="配色"></div>
+    <p class="note">對手顏色跟你太像時，會自動換一套。</p>
+  </div>
+</section>
+
+<section id="shop" class="scr side" hidden aria-label="商店">
+  <div class="panel"><div class="top"><h2>商店</h2><b id="sCoin" class="coin" aria-label="代幣">0</b><button class="x" data-back>完成</button></div>
+    <button id="sSel"></button><button id="sSet"></button>
+    <div id="sWho" class="slots" role="radiogroup" aria-label="幫誰換"></div>
+    <div class="rt"><div class="seg" id="sSlot" role="radiogroup" aria-label="種類"><button role="radio">帽子</button><button role="radio">眼鏡</button><button role="radio">身上</button><button role="radio">球鞋</button><button role="radio">慶祝</button><button role="radio">籃球</button></div>
+    <div id="sGrid" role="radiogroup" aria-label="商品"></div></div>
+    <div class="sb"><button id="sBuy" class="go"></button><button id="sAll">三個人都穿</button></div>
+    <p class="note">打完比賽，依你的得分、籃板、助攻、抄截、火鍋和輸贏給代幣，難度越高給越多，解開成就再送一筆。只換外觀，不加能力。「慶祝」是贏球後全隊一起做的動作；「籃球」是全隊用的球，連線時誰拿球就變成誰的球。</p>
+  </div>
+</section>
+
+<section id="gacha" class="scr side" hidden aria-label="抽卡">
+  <div class="panel"><div class="top"><h2>抽卡</h2><b id="qCn" class="coin" aria-label="代幣">0</b><b id="qTk" class="tk" aria-label="抽獎券">0</b><button class="x" data-back>完成</button></div>
+    <div id="qLim" role="radiogroup" aria-label="抽哪一池"></div>
+    <p id="qPity"></p>
+    <div class="qb"><button id="q1" class="go">抽一次<small></small></button><button id="q10" class="go">十連抽<small></small></button></div>
+    <div id="qSoon"></div>
+    <p id="qGift"></p>
+    <div class="qs"><button id="qCode">輸入兌換碼</button><button id="qBuy"></button><button id="qBuy10"></button><button id="qRate" aria-expanded="false" aria-controls="qInfo">機率說明</button></div>
+    <div id="qInfo" hidden></div>
+  </div>
+</section>
+
+<section id="gift" class="scr" hidden aria-label="聖誕倒數禮物">
+  <button id="xBox" aria-label="打開今天的禮物盒"></button>
+  <div class="gt"><h2>聖誕倒數禮物</h2><button class="x" data-back>完成</button></div>
+  <div id="xGet" hidden aria-live="polite"><small>你拿到</small><b id="xNm"></b><span id="xSub"></span><button id="xGo" class="go sm"></button></div>
+  <div class="gb"><p id="xTip"></p><ol id="xDays"></ol></div>
+</section>
+
+<section id="news" class="scr side" hidden aria-label="公告">
+  <div class="panel"><div class="top"><h2>公告</h2><button class="x" data-back>完成</button></div><div id="nwB"></div></div>
+</section>
+
+<section id="les" class="scr side" hidden aria-label="教學">
+  <div class="panel"><div class="top"><h2>教學</h2><button class="x" data-back>完成</button></div><div id="lsB"></div></div>
+</section>
+
+<section id="gym" class="scr side"
+ hidden aria-label="訓練場">
+  <div class="panel">
+    <div class="top"><h2>訓練場</h2><button id="gOut">回首頁</button><button class="x" id="gGo">開始練</button></div>
+    <div class="gl">
+      <div class="gs"><small>我方</small><div id="gMine" class="slots" role="radiogroup" aria-label="我方角色"></div><small>對手</small><div id="gFoes" class="slots" role="radiogroup" aria-label="對手角色"></div></div>
+      <div id="gGrid" class="grid" role="listbox" aria-label="所有角色"></div>
+      <div class="skb"><img id="gSkI" alt=""><p><b id="gSkN"></b><span id="gSkD"></span></p></div>
+    </div>
+    <div class="gr">
+      <div class="row"><span>練習</span><div class="seg" id="gPart" role="radiogroup" aria-label="練習項目"><button role="radio">進攻</button><button role="radio">防守</button></div></div>
+      <div class="row"><span>人數</span><div class="seg" id="gSize" role="radiogroup" aria-label="人數"><button role="radio">自己練</button><button role="radio">一對一</button><button role="radio">三對三</button></div></div>
+      <div class="row"><span>對手</span><div class="seg" id="gAct" role="radiogroup" aria-label="對手怎麼打"><button role="radio">站著</button><button role="radio">輕鬆守</button><button role="radio">認真打</button></div></div>
+      <div class="row"><span>技能</span><div class="seg" id="gSk" role="radiogroup" aria-label="技能"><button role="radio">無限放</button><button role="radio">要集氣</button><button role="radio">關掉</button></div></div>
+      <div class="cks"><label class="ck"><input type="checkbox" id="gSta"><span>體力用不完</span></label><label class="ck"><input type="checkbox" id="gSlow"><span>慢動作</span></label></div>
+      <p class="note" id="gTip"></p>
+    </div>
+  </div>
+</section>
+
+<section id="ach" class="scr side" hidden aria-label="成就">
+  <div class="panel"><div class="top"><h2>成就</h2><button class="x" data-back>返回</button></div><p class="note" id="aNote"></p><p class="note" id="aSave">正在讀取你帳號裡的進度</p><div id="aCode"><button type="button" id="aOut">複製進度碼</button><button type="button" id="aIn">輸入進度碼</button></div><div id="aList"></div></div>
+</section>
+
+<section id="pvp" class="scr side" hidden aria-label="兩人對戰">
+  <div class="panel">
+    <div class="top"><h2>兩人對戰</h2><button class="x" data-back>返回</button></div>
+    <div id="pMain">
+      <h3>兩台裝置連線</h3>
+      <p class="note" id="pNote">正在檢查能不能連線</p>
+      <div id="pNet">
+        <button id="pHost" class="go sm">開房間</button>
+        <form id="pForm"><label for="pCode">房號</label><input id="pCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="四位數"><button>加入</button></form>
+        <div id="pPad" hidden aria-label="輸入房號"></div>
+        <div id="pList" aria-live="polite"></div>
+      </div>
+      <h3 class="kb">同一台電腦</h3>
+      <p class="note kb">左邊的人用 <kbd>W A S D</kbd> 移動、<kbd>左 Shift</kbd> 衝刺、<kbd>空白鍵</kbd> 投籃、<kbd>Z</kbd> 後仰、翻身或 Fadeaway、<kbd>E</kbd> 傳球、<kbd>Q</kbd> 花式運球、<kbd>R</kbd> 空接、<kbd>X</kbd> 擋拆、<kbd>C</kbd> 技能。右邊的人用方向鍵移動、<kbd>右 Shift</kbd> 衝刺、<kbd>J</kbd> 投籃、<kbd>H</kbd> 後仰、翻身或 Fadeaway、<kbd>K</kbd> 傳球、<kbd>L</kbd> 花式運球、<kbd>I</kbd> 空接、<kbd>U</kbd> 擋拆、<kbd>O</kbd> 技能。</p>
+      <button id="pLocal" class="sm kb">同一台電腦對打</button>
+    </div>
+    <div id="pRoom" hidden>
+      <p class="note" id="rNote"></p><div id="rCode"></div>
+      <div id="rTeams"></div>
+      <button id="rGo" class="go sm">開打</button><button id="rLeave" class="sm">離開房間</button>
+    </div>
+  </div>
+</section>
+
+<section id="opt" class="scr side" hidden aria-label="球場和音樂">
+  <div class="panel"><div class="top"><h2>球場和音樂</h2><button class="x" data-back>完成</button></div>
+    <h3>球場</h3><div class="opts" id="oPlace" role="radiogroup" aria-label="球場"></div>
+    <h3>背景音樂</h3><div class="opts" id="oSong" role="radiogroup" aria-label="背景音樂"></div>
+  </div>
+</section>
+
+<section id="set" class="scr side" hidden aria-label="設定">
+  <div class="panel"><div class="top"><h2>設定</h2><button class="x" data-back>返回</button></div>
+    <label class="sl"><span>音樂</span><input type="range" id="oMusic" min="0" max="100" step="5"></label>
+    <label class="sl"><span>音效</span><input type="range" id="oSfx" min="0" max="100" step="5"></label>
+    <div class="row"><span>畫質</span><div class="seg" id="oQ" role="radiogroup" aria-label="畫質"><button role="radio" data-v="auto">自動</button><button role="radio" data-v="high">華麗</button><button role="radio" data-v="mid">標準</button><button role="radio" data-v="low">省電</button></div></div>
+    <label class="ck"><input type="checkbox" id="oCalm"><span>減少晃動和慢動作</span></label>
+    <label class="ck"><input type="checkbox" id="oCine"><span>放絕招時拉近特寫</span></label>
+    <label class="ck"><input type="checkbox" id="oHints"><span>比賽中顯示提示</span></label>
+    <div class="row" id="lBtn" hidden><span>按鍵</span><div class="seg" id="oBtn" role="radiogroup" aria-label="按鍵大小"><button role="radio">小</button><button role="radio">中</button><button role="radio">大</button></div></div>
+    <label class="ck"><input type="checkbox" id="oLeft"><span>按鈕放左邊（手機）</span></label>
+    <label class="ck"><input type="checkbox" id="oFps"><span>顯示每秒張數</span></label>
+    <div id="kBox"><h3>操作</h3><div id="keys"></div></div>
+  </div>
+</section>
+
+<div id="pull" hidden role="dialog" aria-modal="true" aria-label="抽卡結果">
+  <div id="uGrid"></div><p id="uSum" aria-live="polite"></p>
+  <div id="uHero" hidden aria-hidden="true"><b id="hPos"></b><span id="hPn"></span></div><canvas id="uFx" hidden aria-hidden="true"></canvas><div id="hNm" hidden aria-live="polite"></div>
+  <div id="uBtn"><button id="uAll">全部跳過</button><button id="uGo" class="go">繼續</button><button id="uAgain" class="go"></button><button id="uTry" hidden></button><button id="uOk">收下</button></div>
+</div>
+<div id="soon" hidden role="dialog" aria-modal="true" aria-label="下期預告">
+  <img id="nImg" alt="">
+  <div class="nt"><small>下期預告</small><b id="nName"></b><em class="st s5">★★★★★</em><span id="nPos"></span><p><strong id="nSk"></strong><span id="nD"></span></p><span class="nw2">現在還抽不到，開放時會出現在抽卡頁</span></div>
+  <div class="nb"><button id="nAgain">再看一次</button><button id="nCl">關閉</button></div>
+</div>
+<div id="dex" hidden role="dialog" aria-modal="true" aria-label="限定角色的數據和招式">
+  <div class="panel"><div class="top"><div class="seg" id="dTabs" role="radiogroup" aria-label="看哪一隻"></div><button class="x" id="dNo">關閉</button></div>
+    <div id="dBody"></div><button id="dTry" class="go"></button></div>
+</div>
+<div id="sel" hidden role="dialog" aria-modal="true" aria-labelledby="lHead">
+  <div class="panel"><h2 id="lHead">選一隻限定角色</h2><div id="lGrid" role="radiogroup" aria-labelledby="lHead"></div>
+    <div class="qs2"><button id="lOk" class="go"></button><button id="lNo">先不換</button></div></div>
+</div>
+<div id="cDlg" hidden role="dialog" aria-modal="true" aria-labelledby="cHead">
+  <form class="panel" id="cForm">
+    <label for="cTx" id="cHead">進度碼</label>
+    <textarea id="cTx" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="note" id="cTip"></p>
+    <div class="nb"><button type="submit" class="go" id="cGo">讀取</button><button type="button" id="cNo">關閉</button></div>
+  </form>
+</div>
+<div id="nDlg" hidden role="dialog" aria-modal="true" aria-label="改隊名">
+  <form class="panel" id="nForm">
+    <label for="nIn">你的隊名</label>
+    <input id="nIn" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    <p class="note" id="nTip"></p>
+    <div class="nb"><button type="submit" class="go">存起來</button><button type="button" id="nDef">用原本的</button><button type="button" id="nNo">取消</button></div>
+  </form>
+</div>
+
+<div id="fDlg" hidden role="dialog" aria-modal="true" aria-labelledby="fHd"><div class="panel"><h2 id="fHd">全螢幕玩</h2><p id="fTx"></p><ol id="fLi"></ol><button id="fOk" class="go">知道了</button></div></div>
+
+<div id="hud" hidden>
+  <div id="board" aria-live="off">
+    <div class="tm" id="t0"><span></span><b>0</b><i></i></div>
+    <div class="mid"><b id="gTime">4:00</b><em id="sClock">12</em></div>
+    <div class="tm" id="t1"><b>0</b><span></span><i></i></div>
+  </div>
+  <button id="bPause" aria-label="暫停"></button>
+  <button id="bFs" class="fs" data-full aria-label="全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="b" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+  <div id="gBar" hidden><button id="gMenu">選單<kbd>T</kbd></button><button id="gNext">換角色<kbd>N</kbd></button><button id="gRe">重來<kbd>B</kbd></button><div id="gN" aria-live="off"><b></b><small></small></div></div>
+  <div id="me"><div id="mIc"><img alt=""><i></i><kbd>C</kbd></div><div id="mSg" hidden><img alt=""><i></i><kbd>V</kbd></div><b id="mName"></b><i><u id="mSta"></u></i><i id="mEn"><u></u></i><small id="mSkN"></small><span id="mHot" hidden>手感發燙</span></div>
+  <div id="meter" hidden><i></i><b></b><u></u></div>
+  <div id="cin"></div>
+  <div id="acts" aria-hidden="true"></div>
+  <div id="cut" aria-live="polite"><img id="cuF" alt=""><div><small id="cuW"></small><b id="cuN"></b><span id="cuE"></span></div><img id="cuI" alt=""></div>
+  <div id="say" aria-live="polite"></div><div id="sub"></div><div id="hint"></div><div id="feed" aria-live="polite"></div>
+  <div id="tut" hidden><small id="tNo"></small><b id="tH"></b><p id="tP"></p><div id="tC" hidden></div><i><u id="tBar"></u></i><div id="tQ"><button id="tNx" class="go sm" hidden></button><button id="tSkip" class="sm">選單</button></div></div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <div id="btns"><button id="kMv">運球</button><button id="kPs">傳球</button><button id="kSh">投籃</button><button id="kFd">後仰</button><button id="kOo">空接</button><button id="kPk">擋拆</button><button id="kSk">技能</button><button id="kSg" hidden>專屬</button></div>
+  </div>
+  <div id="fps" hidden></div>
+</div>
+
+<section id="pause" class="scr mid" hidden aria-label="暫停">
+  <div class="panel"><h2 id="paH">暫停</h2><button id="paGo" class="go">繼續</button><button id="paRe">重新開始</button><button id="paSet">設定和操作</button><button id="paFull" data-full>全螢幕</button><button id="paOut">回首頁</button></div>
+</section>
+
+<section id="end" class="scr mid" hidden aria-label="比賽結果">
+  <div class="panel wide">
+    <div id="eTop"><h2 id="eH"></h2><div id="eSc"></div></div><p id="eSub"></p>
+    <div class="tbl"><table id="eTab"></table></div>
+    <div id="eCoin"><b id="eCn" class="coin"></b><span id="eCw"></span><button id="eCb">商店</button></div>
+    <div id="eAch"></div>
+
+    <div class="btns"><button id="eGo" class="go">再來一場</button><button id="eTeam">換角色</button><button id="eOut">回首頁</button></div>
+  </div>
+</section>
+
+<div id="toast" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/roster.js"></script>
+<script src="js/wear.js"></script>
+<script src="js/goods.js"></script>
+<script src="js/icegear.js"></script>
+<script src="js/sway.js"></script>
+
+<script src="js/cloud.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/sigs.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/gym.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/palm.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/venue.js"></script>
+<script src="js/places.js"></script>
+<script src="js/luna3d.js"></script>
+<script src="js/anime.js"></script>
+<script src="js/baller.js"></script>
+<script src="js/art.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/ballfx.js"></script>
+<script src="js/show.js"></script>
+<script src="js/view.js"></script>
+<script src="js/frostmat.js"></script>
+<script src="js/frostfx.js"></script>
+<script src="js/iceball.js"></script>
+<script src="js/sigfx.js"></script>
+<script src="js/gearfx.js"></script>
+<script src="js/input.js"></script>
+<script src="js/peerjs.min.js"></script>
+<script src="js/room.js"></script>
+<script src="js/net.js"></script>
+<script src="js/jaws.js"></script>
+<script src="js/gift.js"></script>
+<script src="js/film.js"></script>
+<script src="js/ruika.js"></script>
+<script src="js/epic.js"></script>
+<script src="js/star.js"></script>
+<script src="js/pin.js"></script>
+<script src="js/pull.js"></script>
+<script src="js/gacha.js"></script>
+<script src="js/tut.js"></script>
+<script src="js/news.js"></script>
+<script src="js/squad.js"></script>
+<script src="js/full.js"></script>
+<script src="js/main.js"></script>
+<script src="js/balls.js" async></script>
+<script src="js/goods-art.js" async></script>
+</body>
+</html>
