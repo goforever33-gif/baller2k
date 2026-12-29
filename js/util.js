@@ -137,3 +137,16 @@ G.NAMEW = 12; G.nameW = s => [...s].reduce((n, c) => n + (c.codePointAt(0) < 0x2
 G.cleanName = s => { if (typeof s !== 'string') return ''; let o = '', n = 0; for (const c of s.slice(0, 80).normalize('NFC').replace(/[\p{C}\p{M}]/gu, '').replace(/\s+/g, ' ').trim()) { n += G.nameW(c); if (n > G.NAMEW) break; o += c; } return o.trim(); };
 G.layout = touch => { let W = G.fit.offsetWidth || innerWidth, H = G.fit.offsetHeight || innerHeight; const s = G.scr, b = document.body; if (G.typing && s.rot && W === s.h) H = s.w; /* 鍵盤跳出來會把畫面壓扁，不能因為這樣就轉回去 */ s.rot = (touch || G.slim(W, H)) && H > W; s.w = s.rot ? H : W; s.h = s.rot ? W : H; b.style.setProperty('--w', s.w + 'px'); b.style.setProperty('--h', s.h + 'px'); b.style.setProperty('--vw', s.w / 100 + 'px'); b.classList.toggle('rot', s.rot); b.classList.toggle('typing', !!G.typing); b.classList.toggle('por', s.w / s.h <= .8); b.classList.toggle('low', s.h <= 520 && s.w >= s.h); G.btnK = +(clamp(Math.min(s.w, s.h) / 390, .82, 1.15) * ({ s: .84, l: 1.25 }[G.store.mem.set.btn] || 1)).toFixed(3); b.style.setProperty('--bs', G.btnK); b.style.setProperty('--bf', (12 / Math.min(1, G.btnK)).toFixed(1) + 'px'); /* 手機按鍵的倍率；縮小時字不跟著縮 */ b.classList.toggle('tiny', s.h < 356 && s.w >= s.h); b.classList.toggle('short', s.h < 310 && s.w >= s.h); b.style.setProperty('--hz', Math.max(.7, Math.min(1, s.h / 272)).toFixed(3)); /* 手機橫拿又有瀏覽器列時只剩兩百多高，首頁要縮小才不會被切 */ };
 G.pt = e => G.scr.rot ? [e.clientY, G.scr.h - e.clientX] : [e.clientX, e.clientY]; // 手指位置換成遊戲畫面的座標
+// 手機不准整頁放大：左手搖桿加右手按鍵會被瀏覽器當成雙指縮放，放大後遊戲裡沒有地方能縮回來。iPhone 會忽略 viewport 的禁止縮放，所以手勢也要擋；萬一還是被放大，手指全部離開後自動縮回
+G.noZoom = () => {
+  const o = { passive: false, capture: true }, stop = e => { if (e.cancelable) e.preventDefault(); }, vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'), base = m.content; let n = 0, busy = false, tries = 0;
+  for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, stop, o);
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) stop(e); }, o);
+  document.addEventListener('touchstart', e => { n = e.touches.length; tries = 0; if (e.target.closest && e.target.closest('#stick,#btns button')) stop(e); }, o); // 比賽按鍵只聽 pointer，擋掉不影響操作，還能防連點放大
+  const frame = f => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(f, 60))); // 一定要等畫面真的更新過，太卡時只等時間會沒作用
+  const view = c => { m.content = c; const d = G.fit.style; d.right = '1px'; void G.fit.offsetWidth; d.right = ''; void G.fit.offsetWidth; }; // 瀏覽器要重新排版才會套用新倍率，所以順手動一下量尺寸用的空框
+  const big = () => vv && vv.scale > 1.01, fix = () => { if (busy || n || G.typing || !big() || tries >= 8) return; busy = true; tries++; view(base.replace('maximum-scale=1', 'maximum-scale=1.001')); frame(() => { view(base); scrollTo(0, 0); frame(() => { busy = false; fix(); }); }); }; // 換一次 viewport 內容，瀏覽器才會重新套用倍率
+  for (const k of ['touchend', 'touchcancel']) document.addEventListener(k, e => { n = e.touches.length; if (!n) fix(); }, o);
+  if (vv) vv.addEventListener('resize', fix); fix();
+};
+G.noZoom();
