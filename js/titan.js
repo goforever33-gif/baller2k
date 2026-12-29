@@ -105,7 +105,7 @@ float fo=smoothstep(.55,.95,n2(w.xz*3.+t)*.6+(f1+f2)*1.2+max(h,0.)*.5)+smoothste
 
   // 模型檔只在這個人上場時才下載
   const JOB = {}, need = f => JOB[f] || (JOB[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = 'js/' + f + '.js'; s.onload = ok; s.onerror = () => { s.remove(); delete JOB[f]; no(new Error(f)); }; document.head.append(s); }));
-  const FILES = { rage: ['bull3d'], lunar: [], dragon: ['white3d', 'white'], hawk: ['bird3d', 'titan3'], rebirth: ['bird3d', 'titan3'], sticky: ['goo3d', 'titan3'], eclipse: ['titan2'], meteor: ['titan2'], nova: ['titan2'], sky: ['titan2'], flash: ['titan2'], gale: ['titan2'] }, DEF = {}, MK = { rage: bull, lunar: moon, dragon: shark }, SN = { rage: ['moo', 'hoof', 'snort'], lunar: ['moon'], dragon: ['bite', 'splash'] };
+  const FILES = { rage: ['bull3d'], lunar: [], dragon: ['white3d', 'white'], hawk: ['bird3d', 'titan3'], rebirth: ['bird3d', 'titan3'], sticky: ['goo3d', 'titan3'], eclipse: ['titan2'], meteor: ['titan2'], nova: ['titan2'], sky: ['titan2'], flash: ['titan2'], gale: ['titan2'], erupt: ['titan4'], dozer: ['titan4'], quake: ['titan4'], calm: ['titan5', 'titan4'], haul: ['titan4'], unite: ['titan4'], glacier: ['titan5'], freeze: ['titan5'] }, DEF = {}, MK = { rage: bull, lunar: moon, dragon: shark }, SN = { rage: ['moo', 'hoof', 'snort'], lunar: ['moon'], dragon: ['bite', 'splash'] };
   const LEN = { rage: 2.6, lunar: 2.6, dragon: 2.6 }, P = new V3(), DM = [new THREE.Color(), new THREE.Color()];
   // 燈光往哪個顏色走：[整個畫面乘多少, 主燈顏色, 主燈亮度]
   const TONE = { rage: [[.40, .25, .24], '#ff8a4a', 2.0], lunar: [[.34, .42, .68], '#c4d4ff', 2.9], dragon: [[.30, .50, .70], '#9adcff', 2.2] }, STAY = { rage: 0, lunar: .38, dragon: 0 };
