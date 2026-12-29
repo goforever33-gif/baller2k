@@ -2,9 +2,14 @@
 // 一般網頁用的連線房間（PeerJS / WebRTC）。介面和 claude.ai 的 room 一樣，net.js 不用知道差別。
 // 房主的代號是「前綴＋房號」，客人用房號直接連過去；比賽資料走兩台裝置之間，不經過網站。
 {
-  const PRE = 'baller2k-v1-', KEYS = ['v', 'r', 'tm', 'nm', 'kt', 'wr', 'cl', 'bl', 'go', 's', 'e', 'i', 'fin', 'o'], FAST = new Set(['s', 'e', 'i']);
+  const PRE = 'baller2k-v1-', KEYS = ['v', 'r', 'tm', 'nm', 'kt', 'wr', 'cl', 'bl', 'go', 's', 'e', 'i', 'fin', 'o', 'x'], FAST = new Set(['s', 'e', 'i']);
   // PeerJS 內建的中繼（turn.peerjs.com）2026-12-29 查已經不存在，所以自己列。要加中繼就在這裡加一筆 { urls:'turn:…', username, credential }
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+  // 中繼（TURN）：兩邊網路擋住直連時，改由中繼轉送。url 填「回傳 iceServers 清單的網址」，或直接把 { urls, username, credential } 放進 list。
+  // 這是公開網頁，填在這裡的東西任何人都看得到：只能放可公開、能限制網域或流量的金鑰，不能放帳號總金鑰
+  const RELAY = G.RELAY = { url: '', list: [] }; G.ICE = ICE; const STUN = ICE.iceServers.slice(); let got = 0, asking = null;
+  G.relayOn = () => ICE.iceServers.length > STUN.length;
+  G.iceReady = () => { if (got && Date.now() - got < 18e5) return Promise.resolve(); return asking = asking || (async () => { let L = RELAY.list.slice(); if (RELAY.url) { const c = new AbortController(), t = setTimeout(() => c.abort(), 4000); try { const r = await fetch(RELAY.url, { signal: c.signal }), d = r.ok ? await r.json() : []; L = L.concat(Array.isArray(d) ? d : d.iceServers || []); got = Date.now(); } catch (e) { console.warn('拿不到中繼，先直連', e && e.name); } clearTimeout(t); } else got = Date.now(); L = L.filter(s => s && s.urls && s.username && s.credential); if (L.length || !RELAY.url) ICE.iceServers = STUN.concat(L); })().finally(() => { asking = null; }); };
   const SILENT = 15000, MAXC = 4, err = (m, x) => Object.assign(new Error(m), x);
   const pick = d => { const o = {}; if (d && typeof d === 'object') for (const k of KEYS) if (Object.prototype.hasOwnProperty.call(d, k)) o[k] = d[k]; return o; };
 
@@ -76,5 +81,5 @@
     async leave() { if (this.dead) return; if (this.fail) return this.fail(err('quit', { quit: true })); this.kill(); }
   }
   // 公用配對伺服器不能列出房間，所以沒有「附近房間」清單，只能輸入房號
-  G.webRoom = () => typeof Peer === 'function' && typeof RTCPeerConnection === 'function' ? { join: async n => new Room(n.replace(/\D/g, '')), presence: async () => { }, onPeers: () => { } } : null;
+  G.webRoom = () => typeof Peer === 'function' && typeof RTCPeerConnection === 'function' ? { join: async n => { await G.iceReady(); return new Room(n.replace(/\D/g, '')); }, presence: async () => { }, onPeers: () => { } } : null;
 }

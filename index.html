@@ -151,6 +151,7 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
   <div class="panel">
     <div class="top"><h2>兩人對戰</h2><button class="x" data-back>返回</button></div>
     <div id="pMain">
+      <div class="row" id="pMd"><span>模式</span><div class="seg" id="pLen" role="radiogroup" aria-label="對戰模式"><button role="radio">11 分</button><button role="radio">21 分</button><button role="radio">三分鐘</button></div></div>
       <div id="frB" hidden>
         <h3>好友</h3>
         <div class="frm"><p><small>你的好友碼</small><b id="frC">準備中</b></p><button type="button" id="frL" class="go">邀請朋友</button><button type="button" id="frA">輸入好友碼</button></div>
@@ -173,6 +174,9 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
     </div>
     <div id="pRoom" hidden>
       <p class="note" id="rNote"></p><div id="rCode"></div>
+      <div id="lbS"><div class="row"><span>模式</span><div class="seg" id="lbLen" role="radiogroup" aria-label="對戰模式"><button role="radio">11 分</button><button role="radio">21 分</button><button role="radio">三分鐘</button></div></div><div class="row"><span>禁人</span><div class="seg" id="lbBan" role="radiogroup" aria-label="禁用角色"><button role="radio">各禁一位</button><button role="radio">不禁</button></div></div></div>
+      <p class="note" id="lbG"></p><p class="note" id="lbO">對方的遊戲是舊版，這場不能禁人。請他重新整理</p>
+      <div id="lbB" hidden><div class="lbt"><h3 id="lbH"></h3><b id="lbT"></b></div><p class="note" id="lbN" aria-live="polite"></p><div id="lbL" class="grid"></div><div class="lbb"><button id="lbY" class="go sm" type="button"></button><button id="lbX" class="sm" type="button">不禁人</button></div></div>
       <div id="rTeams"></div>
       <button id="rGo" class="go sm">開打</button><button id="rLeave" class="sm">離開房間</button>
     </div>
@@ -328,6 +332,7 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/room.js"></script>
 <script src="js/net.js"></script>
 <script src="js/friend.js"></script>
+<script src="js/lobby.js"></script>
 <script src="js/jaws.js"></script>
 <script src="js/gift.js"></script>
 <script src="js/film.js"></script>

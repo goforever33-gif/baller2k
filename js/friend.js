@@ -57,7 +57,7 @@
   F.nick = c => { const f = fr(c) || F.inq.find(q => q.c === c); return f && f.n || `玩家 ${c.slice(0, 4)}`; };
 
   // ---------- 連線 ----------
-  F.start = () => { if (!F.can()) { say('none'); return Promise.resolve(); } return starting = starting || (async () => { say('wait'); sid = rnd(6); await ident(); open(); beat = setInterval(tick, 1000); at = now(); })().catch(e => { console.warn('好友不能用', e); say('none'); }); };
+  F.start = () => { if (!F.can()) { say('none'); return Promise.resolve(); } return starting = starting || (async () => { say('wait'); sid = rnd(6); await ident(); if (G.iceReady) await G.iceReady(); open(); beat = setInterval(tick, 1000); at = now(); })().catch(e => { console.warn('好友不能用', e); say('none'); }); };
   F.wake = () => { if (F.can() && (d => (d.f || []).length || (d.o || []).length)(read())) F.start(); }; // 沒有好友的人不用連
   const open = () => {
     clearTimeout(back); const p = peer = new Peer(PRE + F.code, { debug: 0, config: G.ICE || { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } });
@@ -104,14 +104,14 @@
       F.inq = F.inq.filter(q => q.c !== p.c); tell(); if (r === 'n') setTimeout(() => rel(p.c) === 'n' && p.r === 'n' && drop(p), 1500); return;
     }
     if (rel(p.c) !== 'f' || p.r !== 'f') return; // 下面只收好友的
-    if (m.t === 'inv' && typeof m.r === 'string' && /^\d{4}$/.test(m.r)) { if (F.ask && F.ask.c !== p.c || F.cb.busy && F.cb.busy()) { put(p, { t: 'ans', r: m.r, a: 'b' }); if (!F.ask && F.cb.toast) F.cb.toast(`${F.nick(p.c)} 找你對戰，打完再約他`); return; } F.ask = { c: p.c, r: m.r, t: now() }; F.cb.ask && F.cb.ask(); }
+    if (m.t === 'inv' && typeof m.r === 'string' && /^\d{4}$/.test(m.r)) { if (F.ask && F.ask.c !== p.c || F.cb.busy && F.cb.busy()) { put(p, { t: 'ans', r: m.r, a: 'b' }); if (!F.ask && F.cb.toast) F.cb.toast(`${F.nick(p.c)} 找你對戰，打完再約他`); return; } F.ask = { c: p.c, r: m.r, l: m.l, t: now() }; F.cb.ask && F.cb.ask(); }
     else if (m.t === 'can') { if (F.ask && F.ask.c === p.c) shut(); }
     else if (m.t === 'ans' && F.inv && F.inv.c === p.c && F.inv.r === m.r && !F.inv.a) { F.inv.a = m.a === 'y' ? 'y' : m.a === 'b' ? 'b' : 'n'; F.cb.ans && F.cb.ans(F.inv); }
   };
 
   // ---------- 約戰 ----------
   const shut = () => { F.ask = null; F.cb.ask && F.cb.ask(); };
-  F.invite = (c, r) => { const p = live(c); if (!p || !put(p, { t: 'inv', r })) return false; F.inv = { c, r, a: '', t: now() }; return true; };
+  F.invite = (c, r, l) => { const p = live(c); if (!p || !put(p, { t: 'inv', r, l })) return false; F.inv = { c, r, a: '', t: now() }; return true; };
   F.uninvite = () => { const v = F.inv; F.inv = null; if (v && !v.a) put(live(v.c), { t: 'can' }); };
   F.answer = yes => { const a = F.ask; if (!a) return null; put(live(a.c), { t: 'ans', r: a.r, a: yes ? 'y' : 'n' }); shut(); return a; };
 
@@ -127,7 +127,7 @@
   addEventListener('pageshow', e => { if (e.persisted && key) { for (const p of [...cs]) drop(p); back = 0; tries = 0; open(); } });
 
   // ---------- 畫面（對戰頁上半、邀請橫幅） ----------
-  G.FriendUI = ({ $, N, ui, A, toast, show, txt, touch, resize, go, pvpUI, enter, pvp, busy, stat, name, home }) => {
+  G.FriendUI = ({ LB, $, N, ui, A, toast, show, txt, touch, resize, go, pvpUI, enter, pvp, busy, stat, name, home }) => {
     if (!F.can()) return { link: () => false, badge: () => { }, open: () => { }, draw: () => { }, note: () => '', result: () => '' };
     show($('frB'), true); F.stat = stat; F.name = name; let foe = '', sure = '', sig = '', sending = false;
     const el = (t, s, c) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; }, btn = (s, f, c) => { const b = el('button', s, c); b.type = 'button'; b.onclick = f; return b; };
@@ -143,11 +143,11 @@
       for (const c of F.out) { const r = el('div'), t = el('p'); t.append(el('b', pretty(c)), el('small', on.has(c) ? '送到了，等對方接受' : '等對方上線，會自動送出')); r.append(t, btn('取消', () => { ui(); F.remove(c); })); L.append(r); }
     };
     const fight = async c => { // 自動開房再把房號送過去，對方按接受就進來
-      if (sending) return; sending = true; draw(); try { for (let i = 0; i < 2 && !N.rm; i++) await enter(N.newCode(), true); if (!N.rm) return; if (F.invite(c, N.code)) foe = c; else { toast('對方剛剛離線了'); await N.leave(); } } finally { sending = false; pvpUI(); draw(); } };
+      if (sending) return; sending = true; draw(); try { for (let i = 0; i < 2 && !N.rm; i++) await enter(N.newCode(), true); if (!N.rm) return; if (F.invite(c, N.code, LB.len())) foe = c; else { toast('對方剛剛離線了'); await N.leave(); } } finally { sending = false; pvpUI(); draw(); } };
     F.cb = {
       toast, busy: () => stat() === 'p' || !!(N.rm && N.opp) || busy(), change: () => { draw(); },
       ans: v => { const n = F.nick(v.c); if (v.a === 'y') return pvpUI(); toast({ n: `${n} 現在不想打`, b: `${n} 正在忙`, t: `${n} 沒有回應` }[v.a]); pvpUI(); },
-      ask: () => { const a = F.ask; show($('frI'), !!a); if (a) { txt($('frIt'), `${F.nick(a.c)} 找你對戰`); A.play('ach', .8); } }
+      ask: () => { const a = F.ask; show($('frI'), !!a); if (a) { txt($('frIt'), `${F.nick(a.c)} 找你對戰${LB.name(a.l) ? '：' + LB.name(a.l) : ''}`); A.play('ach', .8); } }
     };
     $('frY').onclick = async () => { const a = F.answer(true); if (!a) return; A.play('ok', .9); if (N.rm) await N.leave(); go('pvp'); pvpUI(); await enter(a.r, false); if (N.rm) { foe = a.c; pvpUI(); } }; $('frX').onclick = () => { ui(); F.answer(false); };
 
