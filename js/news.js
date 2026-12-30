@@ -1,7 +1,7 @@
 'use strict';
 // 公告：首頁的「公告」。要發新公告時改 PAGES。只寫玩家用得到的：有什麼新東西、怎麼用、去哪裡；不寫沒變的數值、測試結果、做法。再把 ID 改一個字，首頁就會再亮一次「新」、打開遊戲時自動跳出來一次
 {
-  const ID = '1230a';
+  const ID = '1230b';
   const SIGS = [ // 專屬運球：角色、做了會怎樣
     ['echo', '留下一個假的自己，人往另一邊走'],
     ['lane', '假裝傳球，騙對手轉頭'],
@@ -48,6 +48,7 @@
     const icons = () => { const w = el('div', 'skw'); for (const id of ['lunar', 'charge', 'dragon', 'eclipse', 'rebirth', 'meteor']) { const i = new Image(); i.src = G.skillImg(id, 1); i.alt = ''; w.append(i); } return w; };
     const PAGES = [
       ['最新', () => [
+        ...(touch() ? [card('搖桿可以自己調了', '到設定頁選大小、靈敏度，也能固定在同一個位置。搖桿偶爾卡住的問題也修好了。', '去設定', () => $('bSet').click())] : []),
         card('你有自己的 UID 了', `你的 UID 是 ${G.uid.show(mem.uid)}。在首頁角落和個人頁都看得到。要換手機，先到成就頁複製進度碼，到新手機一打開就輸入，UID 會一起搬過去。`, '去個人頁', to(prof)),
         card('新的個人頁', '看你的對戰紀錄、每個角色的命中率。角色打越多場，熟練度越高，升級就送代幣。', '去個人頁', to(prof)),
         card('又有 8 招大招會動了', 'RUIKA 的巨大冰花、Frost 的雪花、Lava 的火山、Crate 的開山、Ripple 的水滴、Alex 的蓮花、Kevin 的漩渦、Harbor 的帆船。一共 20 招了。'),
