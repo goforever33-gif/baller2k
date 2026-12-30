@@ -33,20 +33,31 @@
       for (const c of this.cs.values()) { if (this.host && this.mine.o !== c.id) continue; const f = c.f; if (f && f.readyState === 'open' && f.bufferedAmount < 32768) try { f.send(m); } catch (e) { } }
     }
 
+    // 連線：閃斷、房主剛好切出去傳房號都很常見，所以失敗先自動重試，試完才告訴玩家原因
     start(host) {
       this.host = host;
       return new Promise((ok, no) => {
-        let done = false; const end = (e) => { if (done) return; done = true; clearTimeout(t); this.fail = null; if (e) { this.kill(); no(e); } else { this.open = true; ok(); } };
-        const t = setTimeout(() => end(err('timeout', { say: '連不上，可能是網路擋住了，換個網路試試' })), 20000); this.fail = end;
-        const p = this.peer = host ? new Peer(PRE + this.code, { debug: 0, config: ICE }) : new Peer({ debug: 0, config: ICE });
-        p.on('open', id => { this.id = id; this.tries = 0; if (host) end(); else if (!this.cs.size) this.add(p.connect(PRE + this.code, { reliable: true, serialization: 'json' }), end); });
-        if (host) p.on('connection', c => { if (this.dead || this.cs.size >= MAXC) return c.on('open', () => c.close()); this.add(c); });
-        p.on('error', e => {
-          if (e.type === 'peer-unavailable') return end(err('none', { say: '找不到這間房，檢查一下房號' }));
-          if (e.type === 'unavailable-id' && !this.open) return end(err('taken', { say: '這個房號有人用了，再按一次開房間' }));
-          if (!this.open) end(err(e.type, { say: '連不上配對伺服器，等一下再試一次' }));
-        });
-        p.on('disconnected', () => this.again()); // 只是和配對伺服器斷線，打到一半的比賽不受影響
+        let done = false, n = 0, why = null, wait = 0; const LEFT = { net: 4, none: 4, ice: 1, taken: 0 };
+        const SAY = { net: '連不上配對伺服器，換個網路，或關掉 VPN、擋廣告再試', none: '找不到這間房。檢查房號，並請開房的人停在遊戲畫面', ice: '找到配對伺服器了，但兩邊的網路連不起來。兩人改連同一個 Wi-Fi 或熱點再試', taken: '這個房號有人用了，再按一次開房間' };
+        const end = (e) => { if (done) return; done = true; clearTimeout(t); clearTimeout(wait); this.fail = null; if (e) { this.kill(); no(e); } else { this.open = true; ok(); } };
+        const over = () => end(err(why ? why.k : 'timeout', { say: why ? `${SAY[why.k]}（${why.c}）` : '連不上，可能是網路擋住了，換個網路試試' }));
+        const t = setTimeout(over, 25000); this.fail = end;
+        const miss = (p, k, c) => { // 這一次沒連上
+          if (done || this.peer !== p) return; why = { k, c }; this.peer = null; try { p.destroy(); } catch (e) { }
+          if (k === 'taken' && n > 1) LEFT.taken = 3; // 重試時，自己上一次的代號可能還沒放掉
+          if (LEFT[k]-- <= 0) return over(); wait = setTimeout(dial, k === 'net' ? 400 * 2 ** (n - 1) : 1500);
+        };
+        const dial = () => {
+          if (done) return; n++; const p = this.peer = host ? new Peer(PRE + this.code, { debug: 0, config: ICE }) : new Peer({ debug: 0, config: ICE }); let sig = false; const slow = setTimeout(() => miss(p, sig ? 'ice' : 'net', 'slow'), 11000);
+          p.on('open', id => {
+            if (done ? this.peer !== p : this.dead) return; sig = true; this.id = id; this.tries = 0; if (host) { clearTimeout(slow); return end(); }
+            if (!done && !this.cs.size) this.add(p.connect(PRE + this.code, { reliable: true, serialization: 'json' }), e => { if (this.peer !== p) return; clearTimeout(slow); e ? miss(p, 'ice', 'direct') : end(); });
+          });
+          if (host) p.on('connection', c => { if (this.dead || this.cs.size >= MAXC) return c.on('open', () => c.close()); this.add(c); });
+          p.on('error', e => { if (done || this.peer !== p) return; clearTimeout(slow); miss(p, e.type === 'peer-unavailable' ? 'none' : e.type === 'unavailable-id' ? 'taken' : 'net', e.type); });
+          p.on('disconnected', () => { if (this.peer === p) this.again(); }); // 只是和配對伺服器斷線，打到一半的比賽不受影響
+        };
+        dial();
         this.beat = setInterval(() => this.tick(), 2000); this.at = performance.now();
         this.see = () => { if (!document.hidden) { this.tries = 0; this.again(); } }; document.addEventListener('visibilitychange', this.see);
         this.bye = () => this.lost(); addEventListener('pagehide', this.bye);
@@ -65,7 +76,8 @@
         this.slow(c, Object.assign({}, this.mine, { s: null, e: null, i: null })); if (end) end();
       });
       conn.on('data', m => { if (m && m.d) this.got(c, m.d); else c.last = performance.now(); });
-      conn.on('close', () => this.drop(c)); conn.on('error', () => { if (!conn.open) this.drop(c); });
+      const bad = () => { if (end && this.cs.get(c.id) !== c) end(true); this.drop(c); };
+      conn.on('close', bad); conn.on('error', () => { if (!conn.open) bad(); });
     }
     got(c, d, fast) {
       if (this.dead || this.cs.get(c.id) !== c) return; c.last = performance.now(); d = pick(d); if (fast) { if (!c.seen) return; for (const k in d) if (!FAST.has(k)) delete d[k]; } else c.seen = true;
