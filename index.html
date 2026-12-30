@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BALLER2K</title>
+<link rel="icon" type="image/png" sizes="48x48" href="art/icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="art/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="art/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="art/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="BALLER2K">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,700;1,900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/game.css">
 <style>
@@ -22,6 +27,7 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
   <button id="bGift" hidden><i></i><b>拆禮物</b></button>
   <button id="hFs" class="fs" data-full aria-label="全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="b" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
   <button id="bProf"><img class="hd" alt=""><b>個人</b></button>
+  <p id="hUid"></p>
   <header><h1>BALLER2K</h1><p>街頭三對三，<span id="hLen">先到 21 分的贏</span>。</p></header>
   <section class="box">
     <div class="row"><span>對手</span><div class="seg" id="sDiff" role="radiogroup" aria-label="難度"><button role="radio">簡單</button><button role="radio">普通</button><button role="radio">困難</button><button role="radio">魔王</button><button role="radio">傳說</button></div></div>
@@ -199,6 +205,9 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
     <label class="ck"><input type="checkbox" id="oCine"><span>放絕招時拉近特寫</span></label>
     <label class="ck"><input type="checkbox" id="oHints"><span>比賽中顯示提示</span></label>
     <div class="row" id="lBtn" hidden><span>按鍵</span><div class="seg" id="oBtn" role="radiogroup" aria-label="按鍵大小"><button role="radio">小</button><button role="radio">中</button><button role="radio">大</button></div></div>
+    <div class="row" id="lStk" hidden><span>搖桿</span><div class="seg" id="oStk" role="radiogroup" aria-label="搖桿大小"><button role="radio">小</button><button role="radio">中</button><button role="radio">大</button></div></div>
+    <div class="row" id="lSens" hidden><span>靈敏</span><div class="seg" id="oSens" role="radiogroup" aria-label="搖桿靈敏度"><button role="radio">低</button><button role="radio">中</button><button role="radio">高</button></div></div>
+    <label class="ck" id="lFix" hidden><input type="checkbox" id="oFix"><span>搖桿固定在同一個位置</span></label>
     <label class="ck"><input type="checkbox" id="oLeft"><span>按鈕放左邊（手機）</span></label>
     <label class="ck"><input type="checkbox" id="oFps"><span>顯示每秒張數</span></label>
     <div id="kBox"><h3>操作</h3><div id="keys"></div></div>
