@@ -58,6 +58,6 @@
     wband: () => mk(T => { const st = (y0, y1, r, s) => { const A = ring(r, y0, 22), B = ring(r, y1, 22), o = [0, (y0 + y1) / 2, 0]; T.band(A, B, s, o); }; st(.9, .908, .0345, 0); T.band(ring(.031, .898, 22), ring(.0345, .9, 22), 0, [0, .93, 0]); st(.908, .944, .0362, 0); T.band(ring(.0345, .908, 22), ring(.0362, .9081, 22), 0, [0, .93, 0]); st(.92, .932, .0368, 1); st(.944, .954, .0345, 0); T.band(ring(.0362, .9439, 22), ring(.0345, .944, 22), 0, [0, .92, 0]); T.band(ring(.0345, .954, 22), ring(.031, .957, 22), 0, [0, .92, 0]); }, [['@1', 20, 1], ['@2', 20, 1]])
   });
   // F：[手腕中心 x, z, 半徑倍率 x, z, 高低]。左手戴主件；冰鑽手鍊右手是單排，其他兩手一樣
-  G.wearHand = (t, id, o, F) => { for (const k of [1, -1]) { const s = k > 0 ? 'L' : 'R', w = t.W('fa' + s), put = (n, ww) => G.goods.put(t, n, { c1: o.c1, c2: o.c2, fit: F, flip: k < 0, w: () => ww }); put(id === 'idrill' && k < 0 ? 'idrill_r' : id, w); if (id === 'idrill' && k > 0) put('idrill_h', t.W('ha' + s)); } };
+  G.wearHand = (t, id, o, F) => { for (const k of [1, -1]) { const s = k > 0 ? 'L' : 'R', w = t.W('fa' + s), put = (n, ww) => G.goods.put(t, n, { c1: o.c1, c2: o.c2, fit: id === 'frune' ? [F[0], F[1], F[2] * .62, F[3] * .62, F[4]] : F, flip: k < 0, w: () => ww }); put(id === 'idrill' && k < 0 ? 'idrill_r' : id, w); if (id === 'idrill' && k > 0) put('idrill_h', t.W('ha' + s)); } };
   G.goods.SH.ice = () => ({ u: ['#e6f4ff', 19, 1], a: ['#7fc4f4', 12], s: ['#d8f2ff', 13, 1], o: ['#8fe4ff', 17, 1.1], l: ['#ffffff', 11, .95], t: ['#3a5fc0', 11], ex: 'shoe_ice' });
 }

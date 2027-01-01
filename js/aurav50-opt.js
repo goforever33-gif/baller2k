@@ -1,0 +1,43 @@
+'use strict';
+// AURA S14 效能。原則：畫面逐點不變，只省重算。每一項都能單獨關（?opt=0000，依序：髮表 曲線 副帶 暖機），S08～S13 的檔案都不改
+// 要放在 aurav46-hair.js 之後、aurav41-view.js 之前載入；斷線保護在最下面
+(() => {
+  const qs = new URLSearchParams(location.search), bits = qs.get('opt') || '', K = ['髮表', '曲線', '副帶', '暖機'], on = {}; K.forEach((k, i) => on[k] = bits[i] !== '0');
+  const O = window.OPT50 = { on, log: {}, 保護: '' }, now = () => performance.now(), $ = i => document.getElementById(i);
+
+  // ---------- 1 髮表：髮絲物理本來每次載入都重算一模一樣的 23 秒，改讀預先算好的檔案。角色、頭髮、動作、風有任何不同就自動改回現場算 ----------
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 2e-3);
+  // 指紋：頭髮結構、手感數值、整段動作與風的取樣
+  const mark = (H, c) => { const L = [H.N, H.S.length]; for (const k of ['RX', 'LEN', 'KL', 'KG', 'DR', 'GR', 'FREE']) { const a = H[k]; if (!a) continue; let s = 0, q = 0; for (let i = 0; i < a.length; i++) { s += a[i]; q += a[i] * ((i % 97) + 1); } L.push(s / a.length, q / a.length / 97); } for (const k in H.tune) L.push(+H.tune[k] || 0); for (let i = 0; i <= 40; i++) { const t = c.t0 + (c.t1 - c.t0) * i / 40, p = c.pose(t), w = c.wind(t); L.push(p.P.head.x, p.P.head.y, p.P.head.z, p.Q.head.x, p.Q.head.y, p.Q.head.z, p.Q.head.w, p.P.neck.y, w.x, w.y, w.z, w.g); } return L.map(v => +(+v || 0).toFixed(5)); };
+  O.mark = mark; let tab = null;
+  // 下載、解壓、還原都在背景執行緒，暫存跟著它一起丟掉；主畫面只收到成品
+  const work = async u => { const r = await fetch(u); if (!r.ok) throw Error('沒有髮表'); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), h = new DataView(b.buffer).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + h))), T = m.n * m.w, D = new Int16Array(T), lo = b.subarray(4 + h, 4 + h + T), hi = b.subarray(4 + h + T), w = m.w; if (hi.length !== T) throw Error('髮表長度不對');
+    for (let i = 0; i < m.n; i++) { const o = i * w, a = i > 0 ? o - w : -1, c = i > 1 ? a - w : a, d = i > 2 ? c - w : c; for (let k = 0; k < w; k++) { const z = lo[o + k] | hi[o + k] << 8, e = (z >>> 1) ^ -(z & 1); D[o + k] = a < 0 ? e : e + 3 * D[a + k] - 3 * D[c + k] + D[d + k]; } } return { m, D }; };
+  const unpack = () => new Promise((ok, no) => { const u = URL.createObjectURL(new Blob(['onmessage=e=>(' + work + ')(e.data).then(t=>postMessage(t,[t.D.buffer]),e=>postMessage({err:e.message}))'], { type: 'text/javascript' })), w = new Worker(u), end = () => { w.terminate(); URL.revokeObjectURL(u); }; w.onmessage = e => { end(); e.data.err ? no(Error(e.data.err)) : ok(e.data); }; w.onerror = e => { end(); no(Error(e.message || '背景執行緒失敗')); }; w.postMessage(new URL(qs.has('nohair') ? 'assets/none.bin' : 'assets/aura-hair.bin', document.baseURI).href); });
+  if (on.髮表) { const a0 = G.aniLoad, H = G.V41.Hair.prototype, bake = H.bake; G.aniLoad = async () => { const n = now(); await Promise.all([a0(), typeof DecompressionStream === 'undefined' || typeof Worker === 'undefined' ? O.log.髮表 = '不支援解壓，現場算' : Promise.race([unpack().then(t => { tab = t; }), new Promise((_, no) => setTimeout(() => no(Error('逾時')), 3800))]).catch(e => { O.log.髮表 = '讀不到，現場算：' + e.message; })]); O.log.讀檔毫秒 = Math.round(now() - n); };
+    H.bake = function (c, hz = 60) { const n = now(); if (tab && c.t0 === tab.m.t0 && c.t1 === tab.m.t1 && hz === tab.m.hz && this.N * 3 === tab.m.w && near(mark(this, c), tab.m.mark)) { const { D, m } = tab; tab = null; this.clip = c; c.pose(c.t1); this.ms = now() - n; this.steps = 0; O.log.髮表 = '用檔案'; return { t0: m.t0, t1: m.t1, hz, n: m.n, D }; } O.log.髮表 = O.log.髮表 || '對不上，現場算'; return bake.call(this, c, hz); }; }
+
+  // ---------- 背號固定：號碼是用網路字型畫成貼圖，字型早到、晚到會畫出不同的「8」。核准過的畫面是字型還沒到的那種，固定成它，不再隨機 ----------
+  { const c0 = G.cv, B = '"Barlow Semi Condensed",', P = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'); G.cv = (w, h, ...r) => { const c = c0(w, h, ...r); if (w === 128 && h === 128) { const x = c.getContext('2d'); Object.defineProperty(x, 'font', { configurable: true, get() { return P.get.call(x); }, set(v) { if (v.startsWith('800 104px ' + B)) { v = v.replace(B, ''); O.log.背號 = '固定'; } P.set.call(x, v); } }); } return c; }; }
+
+  // ---------- 2 曲線：three.js 每取一點都重算同一段的係數；改成一段算一次，算式順序相同，結果逐位元相同 ----------
+  if (on.曲線) { const P = THREE.CatmullRomCurve3.prototype, g0 = P.getPoint, V = THREE.Vector3; O.getPoint0 = g0; const same = (s, a, b, c, d) => s[12] === a.x && s[13] === a.y && s[14] === a.z && s[15] === b.x && s[16] === b.y && s[17] === b.z && s[18] === c.x && s[19] === c.y && s[20] === c.z && s[21] === d.x && s[22] === d.y && s[23] === d.z, ea = new V(), eb = new V(), POOL = Array.from({ length: 64 }, () => new Float64Array(24)), ok = new Uint8Array(64); let own = null; // 只留一份給「目前這條曲線」，不產生垃圾
+    const co = (s, o, a, b, c, d, t0, t1, t2) => { let u = (b - a) / t0 - (c - a) / (t0 + t1) + (c - b) / t1, v = (c - b) / t1 - (d - b) / (t1 + t2) + (d - c) / t2; u *= t1; v *= t1; s[o] = b; s[o + 1] = u; s[o + 2] = -3 * b + 3 * c - 2 * u - v; s[o + 3] = 2 * b - 2 * c + u + v; };
+    P.getPoint = function (t, out = new V()) { const L = this.points, l = L.length; if (this.closed || this.curveType !== 'centripetal' || l < 2) return g0.call(this, t, out); const p = (l - 1) * t; let i = Math.floor(p), w = p - i; if (w === 0 && i === l - 1) { i = l - 2; w = 1; } if (i < 0 || i > l - 2 || i > 63) return g0.call(this, t, out); const b = L[i], c = L[i + 1], a = i > 0 ? L[i - 1] : ea.subVectors(L[0], L[1]).add(L[0]), d = i + 2 < l ? L[i + 2] : eb.subVectors(L[l - 1], L[l - 2]).add(L[l - 1]), s = POOL[i]; if (own !== this) { own = this; ok.fill(0); }
+      if (!ok[i] || !same(s, a, b, c, d)) { ok[i] = 1; let t0 = Math.pow(a.distanceToSquared(b), .25), t1 = Math.pow(b.distanceToSquared(c), .25), t2 = Math.pow(c.distanceToSquared(d), .25); if (t1 < 1e-4) t1 = 1; if (t0 < 1e-4) t0 = t1; if (t2 < 1e-4) t2 = t1; co(s, 0, a.x, b.x, c.x, d.x, t0, t1, t2); co(s, 4, a.y, b.y, c.y, d.y, t0, t1, t2); co(s, 8, a.z, b.z, c.z, d.z, t0, t1, t2); s[12] = a.x; s[13] = a.y; s[14] = a.z; s[15] = b.x; s[16] = b.y; s[17] = b.z; s[18] = c.x; s[19] = c.y; s[20] = c.z; s[21] = d.x; s[22] = d.y; s[23] = d.z; }
+      const w2 = w * w, w3 = w2 * w; return out.set(s[0] + s[1] * w + s[2] * w2 + s[3] * w3, s[4] + s[5] * w + s[6] * w2 + s[7] * w3, s[8] + s[9] * w + s[10] * w2 + s[11] * w3); }; }
+
+  // ---------- 3 副帶：1.5 秒前、7.9 秒後本來就是全透明，不用再算 ----------
+  const hook = () => { const A = window.V4P; if (!A || !A.S09) return setTimeout(hook, 10); const r = A.S09.R.副帶, f = r.solve; r.solve = function (t) { if (on.副帶 && (t <= 1.5 || t >= 7.9)) { this.U.uAmt.value = 0; return; } return f.call(this, t); }; }; hook();
+
+  // ---------- 4 暖機：五星、稱號、結果字在載入時先畫一次，亮星那一格才不用現場準備 ----------
+  { const arm = () => { const R7 = G.AuraReveal; if (!R7) return setTimeout(arm, 5); const l0 = R7.layout; let did = !on.暖機; R7.layout = (w, h, s, d) => { const o = l0(w, h, s, d); if (!did) { did = true; const go = () => { const D = Math.min(devicePixelRatio || 1, 2), c = document.createElement('canvas'); c.width = w * D; c.height = h * D; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none'; document.body.prepend(c); const x = c.getContext('2d'); x.R = D; x.setTransform(D, 0, 0, D, 0, 0); for (const t of [13.9, 14.03, 14.12, 14.22, 14.3, 14.53, 14.6, 14.75, 14.85, 14.97, 15.2, 15.42, 15.6]) R7.paint(x, o, d, t, false); const end = () => window.S12 && S12.s.t > .3 ? c.remove() : setTimeout(end, 100); end(); }; go(); } return o; }; }; arm(); }
+
+  // （試過關掉畫面保留 preserveDrawingBuffer：顯示卡時間反而穩定多約 0.5 毫秒，已拿掉）
+  const W0 = THREE.WebGLRenderer; THREE.WebGLRenderer = function (p) { try { if (qs.has('nogl')) throw Error('測試：不給畫面'); return new W0(p); } catch (e) { noGL(e); throw e; } }; THREE.WebGLRenderer.prototype = W0.prototype;
+  // ---------- 保護 ----------
+  // 完全開不了 3D：給一個空的舞台，讓揭曉頁照常準備好，直接出這次已確定的結果
+  const noGL = e => { O.保護 = '無法顯示 3D：' + e.message; ER.push = () => 0; const no = {}, d = { S08: { apply() { } }, S09: { R: { 副帶: { solve() { } } } }, S10: {}, S11: {}, draw() { }, R: { setPixelRatio() { }, setSize() { }, getContext: () => null } }; for (const k in d) Object.defineProperty(no, k, { get: () => d[k], set() { } }); window.V4P = no; const go = () => { if (!window.S12 || !document.body.classList.contains('rdy')) return setTimeout(go, 30); S12.skip(); }; go(); };
+  // 播到一半畫面被系統收走：1.2 秒內回來就接著演，回不來就直接出結果（揭曉層是另一張畫布，不受影響）
+  const cv = $('cv'); let tm = 0; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); O.保護 = '畫面中斷'; clearTimeout(tm); tm = setTimeout(() => { O.保護 = '畫面中斷，直接出結果'; if (window.S12) S12.skip(); }, 1200); }); cv.addEventListener('webglcontextrestored', () => { clearTimeout(tm); O.保護 = '畫面中斷後恢復'; });
+})();

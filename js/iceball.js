@@ -22,7 +22,7 @@
   P.ballFx = function (dt, x, y, z, mode, k) {
     const b = this.M && this.M.ball, was = this.iceOn; // 傳球、投籃、球在地上時維持原樣，等下一個人拿到才變
     if (this.home) this.iceOn = !this.shop && !!this.ids && OWN[this.ids[this.ids.length >> 1]] === 'bice'; else if (b && b.mode === 'held' && b.owner) this.iceOn = OWN[b.owner.c.id] === 'bice';
-    const s = this.iceOn ? ICE : G.ball(this.skin); if (this.bs !== s) { this.bs = s; this.bf.set(s); }
+    const s = this.iceOn ? ICE : this.auOn ? null : G.ball(this.skin); if (this.bs !== s) { this.bs = s; this.bf.set(s); }
     if (this.iceOn && !was && !this.home) G.audio.once('frz', 2500, .22, 1.35); if (was && !this.iceOn && this.iceU > .4 && !this.home) { this.bf.crack(x, y, z); this.iceU = Math.min(this.iceU, .5); }
     this.iceU = this.home && this.iceOn ? 1 : clamp((this.iceU || 0) + dt / (this.iceOn ? GROW : -MELT), 0, 1);
     // 冰是蓋在球外面的一層殼；整顆結滿以後原本的球就不用畫。換回別的球皮時殼整個收掉

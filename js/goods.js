@@ -2,9 +2,10 @@
 // 商店模型和材質。模型在 Blender 做好（建模程式放在「BALLER2K 商店升級試玩版」的 tools/），壓縮後放在 goods-art.js；那個檔最後才載，載好前先用 wear.js 裡程式畫的舊版頂著。
 {
   // ---------- 讀模型 ----------
-  const W = G.goods = { D: {}, ready: false, cb: [], when(f) { if (this.ready) f(); else this.cb.push(f); }, on() { if (this.ready) return; this.ready = true; for (const k in G.portraits) delete G.portraits[k]; for (const f of this.cb.splice(0)) f(); } };
+  const W = G.goods = { D: {}, ready: false, cb: [], when(f) { if (this.ready) f(); else this.cb.push(f); }, on() { if (this.ready || !self.GOODSART || !G.FREYA) return; /* 兩個模型檔都到了才算好 */ this.ready = true; for (const k in G.portraits) delete G.portraits[k]; for (const f of this.cb.splice(0)) f(); } };
   const raw = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
-  const get = id => { if (W.D[id]) return W.D[id]; if (W.gen && W.gen[id]) return W.D[id] = W.gen[id](); /* 程式做的模型 */ const d = self.GOODSART && self.GOODSART[id]; if (!d) return null; const q = raw(d.p, Uint16Array), o = raw(d.q, Int8Array), c = raw(d.c, Uint8Array), n = d.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Uint8Array(n), A = new Float32Array(n);
+  const art = id => self.GOODSART && self.GOODSART[id] || G.FREYA && G.FREYA[id];
+  const get = id => { if (W.D[id]) return W.D[id]; if (W.gen && W.gen[id]) return W.D[id] = W.gen[id](); /* 程式做的模型 */ const d = art(id); if (!d) return null; const q = raw(d.p, Uint16Array), o = raw(d.q, Int8Array), c = raw(d.c, Uint8Array), n = d.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Uint8Array(n), A = new Float32Array(n);
     for (let i = 0; i < n * 3; i++) P[i] = d.lo[i % 3] + (d.hi[i % 3] - d.lo[i % 3]) * q[i] / 65535;
     for (let i = 0; i < n; i++) { let x = o[i * 2] / 127, y = o[i * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const t = x; x = (1 - Math.abs(y)) * (t < 0 ? -1 : 1); y = (1 - Math.abs(t)) * (y < 0 ? -1 : 1); } const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; S[i] = c[i * 2]; A[i] = c[i * 2 + 1] / 255; }
     return W.D[id] = { n, P, N, S, A, I: raw(d.i, Uint16Array), pal: d.pal }; };
@@ -13,10 +14,10 @@
     for (let i = 0; i < d.n; i++) { const j = i * 3, x = d.N[j], y = d.N[j + 1], z = d.N[j + 2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), f = ax > ay && ax > az ? x > 0 ? 0 : 1 : ay > az ? y > 0 ? 2 : 3 : z > 0 ? 4 : 5, k = Math.round(d.P[j] / e) + ',' + Math.round(d.P[j + 1] / e) + ',' + Math.round(d.P[j + 2] / e) + ',' + d.S[i] + ',' + f; let q = at.get(k); if (q === undefined) { q = C.length; at.set(k, q); P.push(0, 0, 0); N.push(0, 0, 0); S.push(d.S[i]); A.push(0); C.push(0); } for (let c = 0; c < 3; c++) { P[q * 3 + c] += d.P[j + c]; N[q * 3 + c] += d.N[j + c]; } A[q] += d.A[i]; C[q]++; to[i] = q; }
     for (let q = 0; q < C.length; q++) { const l = Math.hypot(N[q * 3], N[q * 3 + 1], N[q * 3 + 2]) || 1; for (let c = 0; c < 3; c++) { P[q * 3 + c] /= C[q]; N[q * 3 + c] /= l; } A[q] /= C[q]; }
     for (let i = 0; i < d.I.length; i += 3) { const a = to[d.I[i]], b = to[d.I[i + 1]], c = to[d.I[i + 2]]; if (a !== b && b !== c && c !== a) I.push(a, b, c); } return d.L[e] = { n: C.length, P, N, S, A, I, pal: d.pal }; };
-  W.lod = 0; W.has = id => !!(W.gen && W.gen[id]) || W.ready && !!(self.GOODSART && self.GOODSART[id]);
+  W.model = get; W.lod = 0; W.has = id => !!(W.gen && W.gen[id]) || W.ready && !!art(id);
 
   // 頭髮越蓬，耳機和兔耳朵要撐越高
-  const FIT = { phones: h => { const k = (h + .012) / .17; return y => y > 1.667 ? 1.667 + (y - 1.667) * k : y; }, bunny: h => { const y1 = 1.807, d = h - .158; return y => y > y1 ? y + d : y > 1.665 ? 1.665 + (y - 1.665) * (1 + d / (y1 - 1.665)) : y; }, halo: h => y => y + h - .158, icrown: h => y => y + Math.max(0, h - .158) };
+  const FIT = { phones: h => { const k = (h + .012) / .17; return y => y > 1.667 ? 1.667 + (y - 1.667) * k : y; }, bunny: h => { const y1 = 1.807, d = h - .158; return y => y > y1 ? y + d : y > 1.665 ? 1.665 + (y - 1.665) * (1 + d / (y1 - 1.665)) : y; }, halo: h => y => y + h - .158, icrown: h => y => y + Math.max(0, h - .158), fcrown: h => y => y + Math.max(0, h - .158) };
   // 放進正在做的球員模型裡。o：{c1, c2, hair, flip, map}
   W.put = (t, id, o) => {
     let d = get(id); if (!d) return false; if (W.lod) d = thin(d, W.lod); const w = o.w || G.sway.w(id, t) || (id === 'pack' ? (c => () => c)(t.W('chest')) : () => t.w), fit = FIT[id] && FIT[id](o.hair || .158), sx = o.flip ? -1 : 1, H = o.fit, mx = H ? x => H[0] + x * H[2] : x => x, mz = H ? z => H[1] + z * H[3] : z => z, L = d.pal.map(([c, m, k]) => { const q = o.map && o.map[c]; if (q) { c = q[0]; if (q[1]) m = q[1]; if (q[2]) k = q[2]; } else c = c === '@1' ? o.c1 : c === '@2' ? o.c2 : c; const e = G.col(c); return [e.r * k, e.g * k, e.b * k, m]; });

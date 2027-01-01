@@ -12,5 +12,5 @@
   const U = {}, keep = [], OLD = { fpass: 'selfp', whirl: 'cyclon', moonb: 'moonfl', lstop: 'side' }; /* 早期版本的招式，用現在的圖 */ G.skillImg = (id, hud) => { const k = (OLD[id] || id) + (hud ? '_h' : ''); return U[k] || (U[k] = new URL(`art/sk/${k}.webp`, document.baseURI).href); };
   G.skillPre = ids => { for (const id of ids) { const u = G.skillImg(id, 1); if (keep.some(i => i.src === u)) continue; const im = new Image(); im.src = u; im.decode().catch(() => {}); keep.push(im); } }; // 先載好，換按鈕圖時不會閃一下
   // 觸發時那道光往動作的方向掃（角度）
-  G.skillDir = id => ({ moonfl: 290, orbit: 80, rewind: 270, charge: 180, stomp: 0, dropst: 180, sack: 60, arc: 45, perch: 0, post: 300, jab: 90, bulwk: 0, gap: 20, ember: 40, swerve: 100, zigs: 200, lunar: 0, erupt: 0, meteor: 215, dragon: 0, tower: 0, sky: 45, rage: 180, quake: 180 })[id] ?? 110;
+  G.skillDir = id => ({ aurvl: 20, moonfl: 290, orbit: 80, rewind: 270, charge: 180, stomp: 0, dropst: 180, sack: 60, arc: 45, perch: 0, post: 300, jab: 90, bulwk: 0, gap: 20, ember: 40, swerve: 100, zigs: 200, lunar: 0, erupt: 0, meteor: 215, dragon: 0, tower: 0, sky: 45, rage: 180, quake: 180 })[id] ?? 110;
 }

@@ -126,7 +126,7 @@ G.pull = (n, pool, rnd = Math.random) => { const star = G.char(pool); if (!G.liv
   }
   return out;
 };
-G.cardPick = id => { const S = G.store, c = G.char(id); if (!G.live(c) || !S.cards() || S.have(c) && S.lv(c) >= G.MAXLV) return null; const fresh = !S.have(c); S.mem.got[id] = (S.mem.got[id] || 0) + 1; S.mem.cu++; return { c, fresh, lv: S.lv(c) }; };
+G.cardPick = id => { const S = G.store, c = G.char(id); if (!G.live(c) && !(c.off && S.have(c)) || !S.cards() || S.have(c) && S.lv(c) >= G.MAXLV) return null; const fresh = !S.have(c); S.mem.got[id] = (S.mem.got[id] || 0) + 1; S.mem.cu++; return { c, fresh, lv: S.lv(c) }; };
 G.redeem = t => { const m = G.store.mem, k = String(t).normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g, ''); if (!Object.prototype.hasOwnProperty.call(G.CODES, k)) return { bad: 1 }; if (m.codes.includes(k)) return { used: 1 }; m.codes.push(k); return { n: G.CODES[k], c: G.CODEC[k] || 0 }; };
 
 G.slim = (w, h) => w > 0 && w <= 500 && h > w * 1.2; // 手機那種窄長的畫面。放在 Claude 網頁的框裡時，裝置判斷可能全部失靈，只有這個一定準

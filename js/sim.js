@@ -23,7 +23,7 @@
   ];
   const MATE = { spd: 1, react: .24, q: [.14, .5, .25, .11], help: .8, jump: .7, bite: .3, stl: .6, blk: .85, think: .36, wis: .8 };
 
-  const HG = ['', 'one', 'drop', 'swing', 'pull'];
+  const HG = ['', 'one', 'drop', 'swing', 'pull'], OATH = G.OATH = { T: 6, T0: 4, b: 1.12, c: .55 };
   const blankIn = () => ({ dg: 0, x: 0, z: 0, spr: 0, sh: 0, fd: 0, ps: 0, mv: 0, oo: 0, pk: 0, sk: 0, sg: 0, to: -1 });
   const GAIN = { score: .22, assist: .18, steal: .28, block: .28, reb: .14 }, CHARGE = [.65, .95, 1.12, 1.27, 1.42]; // 技能集氣：做到這些事加多少；電腦對手依難度集得慢一點
 
@@ -98,10 +98,13 @@
       p.en = 0; p.skt = this.t + k.T; this.e('skill', { p: p.id }); const knock = (R, T, big) => { for (const q of this.p) { if (q.team === p.team || q.y > 0 || q.st === 'stumble' || q === this.ball.owner) continue; const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || 1; if (d > R) continue; this.set(q, 'stumble'); q.T = T; q.f = { x: dx / d * 2.6, z: dz / d * 2.6, big }; q.ai.jumpAt = -1; if (big) p.s.ank++; } };
       if (k.id === 'quake') { knock(3.2, 1.6, true); p.sta = 1; p.tired = false; p.boost = this.t + 2.5; p.bk = 1.25; } else if (k.id === 'glacier') this.ice(p, k.T); else if (k.id === 'gale') { p.gust = { t: this.t + GALE.last, hit: [], n: 0 }; this.gust(p); p.sta = 1; p.tired = false; if (!p.hot) { p.hot = true; this.e('hot', { p: p.id }); } } else if (k.id === 'unite' || k.id === 'rebirth') for (const q of this.team(p.team)) { q.sta = 1; q.tired = false; } else if (k.id === 'eclipse') for (const q of this.team(1 - p.team)) { q.sta = Math.min(q.sta, .15); if (q.skt <= this.t) q.en *= .5; }
       else if (k.id === 'echo') for (const q of this.team(p.team)) { if (q !== p) this.gain(q, .6); q.boost = this.t + 5; q.bk = 1.15; }
+      else if (k.id === 'aurora') this.oath(p, OATH.T0);
       else if (k.id === 'nova') for (const q of this.team(p.team)) { q.sta = 1; q.tired = false; if (!q.hot) { q.hot = true; this.e('hot', { p: q.id }); } }
       else if (k.id === 'blink') this.blink(p); else if (k.id === 'gift') { for (const q of this.team(p.team)) { q.sta = 1; q.tired = false; } if (!p.hot) { p.hot = true; this.e('hot', { p: p.id }); } } else if (k.id === 'dragon') { p.sta = 1; p.tired = false; }
       else if (k.id === 'count') { if (this.poss !== p.team) this.clock = Math.min(this.clock, 4); }
     }
+    // AURA 的誓約：發動時先祝福 4 秒，之後她搶到籃板或蓋到火鍋，全隊得到祝福，投籃更準、比較不怕干擾
+    oath(p, T = OATH.T) { for (const q of this.team(p.team)) { q.oath = Math.max(q.oath || 0, this.t + T); } /* 自己計時，不動別的加成 */ this.e('oath', { p: p.id, s: T < OATH.T ? 1 : 0 }); }
     blink(p) { // 瞬移：推哪邊就往哪邊，不推就往籃框；不會跑出界，也不會直接站到籃框底下
       const d0 = dHoop(p) || 1, m = hyp(p.in.x, p.in.z); let ux = -p.x / d0, uz = (K.HZ - p.z) / d0, L = Math.max(0, Math.min(3, d0 - 1.5)); if (m > .3) { ux = p.in.x / m; uz = p.in.z / m; L = 3; } const x0 = p.x, z0 = p.z; p.x = clamp(p.x + ux * L, -K.W + .3, K.W - .3); p.z = clamp(p.z + uz * L, .4, K.L - .3); p.vx = ux * 4; p.vz = uz * 4; p.boost = this.t + 2; p.bk = 1.35; p.bl = [x0, z0]; this.ball.re = false; this.ball.o = null; for (const q of this.team(1 - p.team)) { q.ai.px = x0; q.ai.pz = z0; } // 防守的人會先愣一下
     }
@@ -242,13 +245,13 @@
     guard(q, d) { return (q.c.trait === 'dark' ? 1.25 : 1) * lerp(.72 + .054 * q.c.stl, .76 + .048 * q.c.big, clamp((4.6 - d) / 2.4, 0, 1)); }
     // 誰適合守誰：抄截高的守會投會跑的，禁區高的守會切會灌的
     suit(d, o) { return d.stl * (o.sht + o.spd) / 2 + d.big * Math.max(o.fin, o.dnk); }
-    contest(p) { let c = 0; const dh = dHoop(p); for (const q of this.p) { if (q.team === p.team || q.st === 'stumble') continue; const d = dist(p, q); if (d > 2) continue; const hx = -p.x, hz = K.HZ - p.z, hl = hyp(hx, hz) || 1, ahead = ((q.x - p.x) * hx + (q.z - p.z) * hz) / hl / (d || 1), up = q.y > .12 ? 1 : .62; c = Math.max(c, clamp((1.95 - d) / 1.15, 0, 1) * up * (ahead > -.2 ? 1 : .6) * (.8 + (q.c.h - p.c.h) * .35) * this.guard(q, dh) * (q.scr > this.t ? .4 : 1)); } const bm = this.teamOn(1 - p.team, 'beam'); if (bm && dist(bm, p) < 3.4) c = Math.max(c + .25, .6); if (this.on(p, 'dozer') || p.st !== 'fin' && this.on(p, 'sky')) c *= .3; if (p.st === 'shoot' && p.f.fd) c *= this.fadeC(p, p.f.fd); return clamp(p.c.trait === 'force' ? c * (K.three(p.x, p.z) ? .85 : .6) : c, 0, 1); }
+    contest(p) { let c = 0; const dh = dHoop(p); for (const q of this.p) { if (q.team === p.team || q.st === 'stumble') continue; const d = dist(p, q); if (d > 2) continue; const hx = -p.x, hz = K.HZ - p.z, hl = hyp(hx, hz) || 1, ahead = ((q.x - p.x) * hx + (q.z - p.z) * hz) / hl / (d || 1), up = q.y > .12 ? 1 : .62; c = Math.max(c, clamp((1.95 - d) / 1.15, 0, 1) * up * (ahead > -.2 ? 1 : .6) * (.8 + (q.c.h - p.c.h) * .35) * this.guard(q, dh) * (q.scr > this.t ? .4 : 1)); } const bm = this.teamOn(1 - p.team, 'beam'); if (bm && dist(bm, p) < 3.4) c = Math.max(c + .25, .6); if (this.on(p, 'dozer') || p.st !== 'fin' && this.on(p, 'sky')) c *= .3; if (p.oath > this.t) c *= OATH.c; if (p.st === 'shoot' && p.f.fd) c *= this.fadeC(p, p.f.fd); return clamp(p.c.trait === 'force' ? c * (K.three(p.x, p.z) ? .85 : .6) : c, 0, 1); }
     behind(p) { return p.c.trait === 'clutch' && this.score[p.team] < this.score[1 - p.team]; }
     pct(p, d, q, c) { const v = this.pct0(p, d, q, c), m = p.dm; return m && m.t > this.t ? Math.min(.96, v + (1 - v) * m.k) : v; } // dm：接到 Harbor 背後換手後的傳球
     pct0(p, d, q, c) { // 命中率：距離、時機、干擾、角色能力、技能
       const lu = this.on(p, 'lunar'); if (lu || this.on(p, 'calm')) c *= .5;
       let b = d < 1.7 ? .74 : d < 4.6 ? lerp(.62, .47, (d - 1.7) / 2.9) : d < 7.3 ? lerp(.47, .42, (d - 4.6) / 2.7) : Math.max(.05, .42 - (d - 7.3) * (lu ? .01 : p.c.trait === 'deep' ? .05 : p.c.far > 5 ? .13 - .015 * (p.c.far - 5) : .13 + .005 * (5 - p.c.far))); const inside = clamp((4.2 - d) / 2.5, 0, 1); b *= lerp(p.k.sht, p.k.fin, inside); if (p.hot) b *= 1.1; if (this.behind(p)) b *= 1.15; if (p.c.trait === 'buzzer' && this.clock < 4) b *= 1.18; if (p.c.sk.id === 'calm' && this.on(p, 'calm')) b *= 1.12;
-      if (p.c.trait === 'mid' && d > 2.4 && !K.three(p.x, p.z)) b *= 1.18; if (p.c.trait === 'team' && this.t - p.got < 1.1 && p.assist) b *= 1.08; if (p.boost > this.t) b *= p.bk || 1.1; if (this.teamOn(p.team, 'unite')) b *= 1.15; b = Math.min(b, .95); const bk = Math.min(1, this.lift(p.x, 2.6, this.offBd(p, p.z), .7 + d * .13)); /* 要拋過籃板的角度比較難 */
+      if (p.c.trait === 'mid' && d > 2.4 && !K.three(p.x, p.z)) b *= 1.18; if (p.c.trait === 'team' && this.t - p.got < 1.1 && p.assist) b *= 1.08; b *= Math.max(p.boost > this.t ? p.bk || 1.1 : 1, p.oath > this.t ? OATH.b : 1); /* 誓約和其他加成取大的，不相乘 */ if (this.teamOn(p.team, 'unite')) b *= 1.15; b = Math.min(b, .95); const bk = Math.min(1, this.lift(p.x, 2.6, this.offBd(p, p.z), .7 + d * .13)); /* 要拋過籃板的角度比較難 */
       if (q === 0) { b = (b + (1 - b) * .7) * (1 - .4 * bk); return b * (1 - .5 * c); } return b * (1 - .4 * bk) * [0, .92, .55, .2][q] * (1 - .68 * c);
     }
     release(p, tr) {
@@ -444,7 +447,7 @@
 
     // ---------- 搶到球 ----------
     grab(p, passed) {
-      const b = this.ball, turn = p.team !== this.poss, s = this.shot; if (b.mode === 'shot' || b.mode === 'loose') { if (s && !s.gone) { this.miss(); p.s.reb++; this.e('reb', { p: p.id, off: !turn }); } } this.shot = null; b.mode = 'held'; b.owner = p; b.re = true; b.last = p.team; b.t = 0; p.got = this.t; p.dph = .0; if (!passed) p.assist = 0; p.hand = Math.sin(p.yaw) * (b.z - p.z) - Math.cos(p.yaw) * (b.x - p.x) > 0 ? 1 : -1;
+      const b = this.ball, turn = p.team !== this.poss, s = this.shot; if (b.mode === 'shot' || b.mode === 'loose') { if (s && !s.gone) { this.miss(); p.s.reb++; this.e('reb', { p: p.id, off: !turn }); if (this.on(p, 'aurora')) this.oath(p); } } this.shot = null; b.mode = 'held'; b.owner = p; b.re = true; b.last = p.team; b.t = 0; p.got = this.t; p.dph = .0; if (!passed) p.assist = 0; p.hand = Math.sin(p.yaw) * (b.z - p.z) - Math.cos(p.yaw) * (b.x - p.x) > 0 ? 1 : -1;
       if (turn) { this.poss = p.team; this.clock = K.CLOCK; this.cleared = K.three(p.x, p.z); this.lastPass = null; this.passN = 0; for (const q of this.p) { q.ai.n = 0; q.ai.cut = 0; q.ai.helping = false; } this.markT = 0; this.e('turn', { team: p.team }); } else if (!passed) this.clock = K.CLOCK; if (this.human[p.team]) this.ctl[p.team] = p.id; const d = 1 - p.team; if (turn && this.human[d]) { const c = this.team(d).slice().sort((x, y) => dist(x, p) - dist(y, p)); this.ctl[d] = c[0].id; } p.ai.dec = .25; if (!passed) this.e('grab', { p: p.id }); if (p.st === 'steal') this.set(p, 'move');
     }
 
@@ -500,7 +503,7 @@
     blocks() { // 火鍋：起跳的防守者手碰得到剛出手的球
       const b = this.ball, s = this.shot; if (!s || s.sky) return; for (const q of this.p) { if (q.team === b.last || q.st !== 'jump' || q.f.hit || b.t > .12 + .015 * q.c.big) continue; const wall = q.c.trait === 'wall', d = hyp(q.x + Math.sin(q.yaw) * .25 - b.x, q.z + Math.cos(q.yaw) * .25 - b.z), R = .72 + (wall ? .2 : 0) + (this.on(q, 'tower') ? .3 : 0) + q.c.big * .012, top = q.k.reach + this.air(q) + (this.on(q, 'tower') ? .22 : .06); if (d > R || b.y > top) continue; q.f.hit = true; q.f.miss = 1; const inside = s.how === 'lay' ? 1.1 : .58; /* 跳投比上籃難蓋 */ if (this.r() < clamp(this.blkP(q) * inside * [1, .82, .78, .66][s.fd || 0] * (s.how === 'lay' ? (this.p[s.p].c.trait === 'slip' || this.p[s.p].c.trait === 'cross' ? .5 : 1) * (1.14 - .035 * this.p[s.p].c.spd) : this.p[s.p].c.trait === 'slip' ? .55 : 1.14 - .035 * this.p[s.p].c.spd) * (1 - d / R * .35), 0, .92)) { q.f.miss = 0; this.swat(q); return; } G.RF.contact(this, q, this.p[s.p]); if (this.phase !== 'live') return; }
       }
-    swat(q) { const b = this.ball, sh = this.p[this.shot.p]; q.s.blk++; sh.s.bkd++; const a = Math.atan2(q.x, q.z - K.HZ + .6) + this.r.r(-.9, .9), v = this.r.r(2.6, 5); b.mode = 'loose'; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = this.r.r(.4, 2.4); b.last = q.team; b.t = 0; b.rim = true; this.miss(); if (this.shot) this.shot.gone = true; q.f.sw = this.t; q.f.sp = q.t; b.sw = { q, t: 0, T: SW.T, x: b.x, y: b.y, z: b.z, v: [b.vx, b.vy, b.vz], sh: sh.id }; b.vx = b.vy = b.vz = 0; }
+    swat(q) { const b = this.ball, sh = this.p[this.shot.p]; q.s.blk++; sh.s.bkd++; if (this.on(q, 'aurora')) this.oath(q); const a = Math.atan2(q.x, q.z - K.HZ + .6) + this.r.r(-.9, .9), v = this.r.r(2.6, 5); b.mode = 'loose'; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = this.r.r(.4, 2.4); b.last = q.team; b.t = 0; b.rim = true; this.miss(); if (this.shot) this.shot.gone = true; q.f.sw = this.t; q.f.sp = q.t; b.sw = { q, t: 0, T: SW.T, x: b.x, y: b.y, z: b.z, v: [b.vx, b.vy, b.vz], sh: sh.id }; b.vx = b.vy = b.vz = 0; }
     // 蓋到的那一下：球往手掌靠、停一瞬間，再跟著手一起被拍出去；聲音和特效也在這一刻
     swatStep(dt) { const b = this.ball, w = b.sw, q = w.q; w.t += dt; b.t = 0; const s = Math.sin(q.yaw), c = Math.cos(q.yaw), hx = q.x + s * .34 - c * .1, hz = q.z + c * .34 + s * .1, hy = Math.min(q.y + q.k.reach + .02, Math.max(w.y, q.y + 1.12 * q.c.h)), k = smooth(clamp(w.t / w.T, 0, 1)); let dx = hx - w.x, dy = hy - w.y, dz = hz - w.z; const l = hyp(dx, dy, dz) || 1, m = Math.min(1, .42 / l); b.x = w.x + dx * m * k; b.y = w.y + dy * m * k; b.z = w.z + dz * m * k; if (w.t < w.T) return; b.sw = null; b.vx = w.v[0]; b.vy = w.v[1]; b.vz = w.v[2]; this.e('block', { p: q.id, q: w.sh, x: b.x, y: b.y, z: b.z }); }
     pull(dt) { // 磁力吸球：沒人拿的球會彎向他

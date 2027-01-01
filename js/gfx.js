@@ -2,12 +2,12 @@
 // 畫面基礎：霧、材質、幾何合併器、程式畫的貼圖。沒有任何外部素材。
 {
   // 共用 uniform：太陽方向的霧色、低處霧、風的時間
-  const U = G.U = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogSun: { value: new THREE.Color() }, uLowY: { value: -9 }, uLowC: { value: new THREE.Color() }, uLowK: { value: .96 }, uFogD: { value: .004 }, uRim: { value: new THREE.Color(1, 1, 1) }, uMark: { value: 1 } }; // uMark：動漫角色的記號，見 anime.js
+  const U = G.U = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogSun: { value: new THREE.Color() }, uLowY: { value: -9 }, uLowC: { value: new THREE.Color() }, uLowK: { value: .96 }, uFogD: { value: .004 }, uRim: { value: new THREE.Color(1, 1, 1) }, uMark: { value: 1 }, uAuP: { value: new THREE.Vector3() }, uAuC: { value: new THREE.Color(0, 0, 0) } }; /* uAu：極光籃球照到周圍的光 */ // uMark：動漫角色的記號，見 anime.js
   const FP = THREE.ShaderChunk;
   FP.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;varying float vFogY;\n#endif';
   FP.fog_vertex = '#ifdef USE_FOG\nvFogW=vec3(dot(viewMatrix[0].xyz,mvPosition.xyz),dot(viewMatrix[1].xyz,mvPosition.xyz),dot(viewMatrix[2].xyz,mvPosition.xyz));vFogY=vFogW.y+cameraPosition.y;\n#endif';
-  FP.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear;uniform float fogFar;uniform vec3 uSunDir;uniform vec3 uFogSun;uniform vec3 uLowC;uniform float uLowY;uniform float uLowK;uniform float uFogD;varying vec3 vFogW;varying float vFogY;\n#endif';
-  FP.fog_fragment = '#ifdef USE_FOG\n{float fd=length(vFogW);float ff=1.-exp(-fd*uFogD);vec3 dv=vFogW/max(fd,.001);float sa=pow(max(dot(dv,uSunDir),0.),6.);vec3 fc=mix(fogColor,uFogSun,sa);float lo=smoothstep(uLowY,uLowY-34.,vFogY);fc=mix(fc,uLowC,lo*.75);ff=max(ff,lo*uLowK);gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);}\n#endif';
+  FP.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear;uniform float fogFar;uniform vec3 uSunDir;uniform vec3 uFogSun;uniform vec3 uLowC;uniform float uLowY;uniform float uLowK;uniform float uFogD;uniform vec3 uAuP;uniform vec3 uAuC;varying vec3 vFogW;varying float vFogY;\n#endif';
+  FP.fog_fragment = '#ifdef USE_FOG\n{vec3 au=uAuP-cameraPosition-vFogW;float ak=max(0.,1.-dot(au,au)*.42);gl_FragColor.rgb+=uAuC*(ak*ak)*(gl_FragColor.rgb*1.5+.05)*gl_FragColor.a;}\n{float fd=length(vFogW);float ff=1.-exp(-fd*uFogD);vec3 dv=vFogW/max(fd,.001);float sa=pow(max(dot(dv,uSunDir),0.),6.);vec3 fc=mix(fogColor,uFogSun,sa);float lo=smoothstep(uLowY,uLowY-34.,vFogY);fc=mix(fc,uLowC,lo*.75);ff=max(ff,lo*uLowK);gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);}\n#endif';
 
   const hook = G.hook = (m, extra) => {
     m.onBeforeCompile = s => { for (const k in U) s.uniforms[k] = U[k]; if (extra) extra(s); };

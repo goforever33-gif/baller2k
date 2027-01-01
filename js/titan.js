@@ -105,7 +105,7 @@ float fo=smoothstep(.55,.95,n2(w.xz*3.+t)*.6+(f1+f2)*1.2+max(h,0.)*.5)+smoothste
 
   // 模型檔只在這個人上場時才下載
   const JOB = {}, need = f => JOB[f] || (JOB[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = 'js/' + f + '.js'; s.onload = ok; s.onerror = () => { s.remove(); delete JOB[f]; no(new Error(f)); }; document.head.append(s); }));
-  const FILES = { rage: ['bull3d'], lunar: [], dragon: ['white3d', 'white'], hawk: ['bird3d', 'titan3'], rebirth: ['bird3d', 'titan3'], sticky: ['goo3d', 'titan3'], eclipse: ['titan2'], meteor: ['titan2'], nova: ['titan2'], sky: ['titan2'], flash: ['titan2'], gale: ['titan2'], erupt: ['titan4'], dozer: ['titan4'], quake: ['titan4'], calm: ['titan5', 'titan4'], haul: ['titan4'], unite: ['titan4'], glacier: ['titan5'], freeze: ['titan5'] }, DEF = {}, MK = { rage: bull, lunar: moon, dragon: shark }, SN = { rage: ['moo', 'hoof', 'snort'], lunar: ['moon'], dragon: ['bite', 'splash'] };
+  const FILES = { rage: ['bull3d'], lunar: [], dragon: ['white3d', 'white'], hawk: ['bird3d', 'titan3'], rebirth: ['bird3d', 'titan3'], sticky: ['goo3d', 'titan3'], eclipse: ['titan2'], meteor: ['titan2'], nova: ['titan2'], sky: ['titan2'], flash: ['titan2'], gale: ['titan2'], erupt: ['titan4'], dozer: ['titan4'], quake: ['titan4'], calm: ['titan5', 'titan4'], haul: ['titan4'], unite: ['titan4'], glacier: ['titan5'], freeze: ['titan5'], aurora: ['wingrig', 'titan6'] }, DEF = {}, MK = { rage: bull, lunar: moon, dragon: shark }, SN = { rage: ['moo', 'hoof', 'snort'], lunar: ['moon'], dragon: ['bite', 'splash'] };
   const LEN = { rage: 2.6, lunar: 2.6, dragon: 2.6 }, P = new V3(), DM = [new THREE.Color(), new THREE.Color()];
   // 燈光往哪個顏色走：[整個畫面乘多少, 主燈顏色, 主燈亮度]
   const TONE = { rage: [[.40, .25, .24], '#ff8a4a', 2.0], lunar: [[.34, .42, .68], '#c4d4ff', 2.9], dragon: [[.30, .50, .70], '#9adcff', 2.2] }, STAY = { rage: 0, lunar: .38, dragon: 0 };
@@ -125,13 +125,13 @@ float fo=smoothstep(.55,.95,n2(w.xz*3.+t)*.6+(f1+f2)*1.2+max(h,0.)*.5)+smoothste
     }
     drop(id) { const x = this.X[id]; if (!x) return; for (const o of this.objs(id)) this.st.scene.remove(o); x.kill(); delete this.X[id]; }
     hide() { for (const id in this.X) for (const o of this.objs(id)) o.visible = false; }
-    stop() { this.p = null; this.on = false; this.hide(); this.light(0); this.veil.visible = false; this.hp.forEach(m => { m.visible = false; m.q = 9; }); }
+    stop() { if (this.id === 'aurora') { G.ANIRIM.value.set(0, 0, 0, 0); G.ANIRF.value.w = 0; } this.p = null; this.on = false; this.hide(); this.light(0); this.veil.visible = false; this.hp.forEach(m => { m.visible = false; m.q = 9; }); }
     dispose() { this.stop(); for (const id in this.X) this.drop(id); this.st.scene.remove(this.veil, ...this.hp); this.veil.material.dispose(); this.hp.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); }
     // 整個球場的明暗和主燈顏色，k 0 是原本的樣子
     light(k, id) { if (!k && !this.lk) return; this.lk = k; const T = G.TH, K = this.st.key, w = id ? TONE[id] : null; DM[0].copy(C(T.key[0])); if (w) DM[0].lerp(DM[1].copy(C(w[1])), k); K.color.copy(DM[0]); K.intensity = T.key[1] * (w ? mix(1, w[2], k) : 1); if (id === 'lunar') { const s = this.F ? this.F.s : 1; K.position.set(mix(-9, -5 * s, k), mix(17, 13, k), mix(-5, -13, k)); } else K.position.set(-9, 17, -5); this.veil.visible = k > .004; if (w) this.veil.material.uniforms.c.value.setRGB(mix(1, w[0][0], k), mix(1, w[0][1], k), mix(1, w[0][2], k)); }
     fire(p, calm) { const id = p.c.sk.id; if (!this.X[id]) return false; if (this.on && this.big1) return true; this.hide(); this.p = p; this.id = id; this.t = 0; this.on = true; this.big1 = false; this.done = {}; this.z = {}; this.g = 0; this.calm = calm; this.end = false; this.sx = this.sx === 1 ? -1 : 1; this.frame(0, p); return true; }
     // 舞台座標：f 從球員指向鏡頭，r 是畫面的右邊，s 大東西站哪一邊（避開籃框）
-    frame(A, p) { const f = [sin(A), cos(A)], r = [cos(A), -sin(A)], h = -p.x * r[0] + (1.4 - p.z) * r[1]; this.F = { f, r, s: h > 0 ? -1 : 1, x: p.x, z: p.z, h: G.vh(p.c.h) / 1.88 }; }
+    frame(A, p) { const f = [sin(A), cos(A)], r = [cos(A), -sin(A)], h = -p.x * r[0] + (1.4 - p.z) * r[1]; this.F = { f, r, s: h > 0 ? -1 : 1, x: p.x, z: p.z, h: G.vhc(p.c) / 1.88 }; }
     pt(f, r) { const F = this.F; return [F.x + F.f[0] * f + F.r[0] * r, F.z + F.f[1] * f + F.r[1] * r]; }
     len(p) { return this.X[p.c.sk.id] ? LEN[p.c.sk.id] : 0; }
     // 特寫鏡頭

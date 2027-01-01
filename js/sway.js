@@ -14,14 +14,14 @@
   };
   for (const [k, lo] of [['chain', 1.33], ['gold', 1.27]]) RIG[k] = { b: [[0, 1.455, .02]], w: t => { const m = []; for (let i = 0; i <= 12; i++) m.push(t.W('b0', i / 12, 'chest')); return y => m[Math.round(sm(1.44, lo, y) * 12)]; } };
 
-  RIG.iwings = RIG.wings; // 冰晶之翼用同一套骨頭
+  RIG.iwings = RIG.wings; RIG.fcloak = RIG.cape; // 冰晶之翼、獵鷹羽衣用同一套骨頭
   const Y = G.sway = {
     N: BONES, w: (id, t) => RIG[id] && RIG[id].w(t), cam: null, scene: null, calm: false,
     // 商店試穿時示範給人看：站一下、動一下。slot 是現在看的那一格
     show(b, slot) { const m = b.mv; if (!m || Y.calm) return null; const what = slot === 0 ? m.ear : slot === 2 ? m.id : slot === 3 ? m.neon : ''; if (!what) return null; const c = m.age % 6.6, k = sm(1, 1.5, c) * (1 - sm(4.6, 5.1, c)); /* y 轉到哪個角度最好看，far 鏡頭要退多少 */ return what === 'wings' ? { demo: c > 1.5 && c < 3.4 ? 1 : 0, go: 0, k: sm(.9, 1.5, c) * (1 - sm(4, 4.8, c)), y: 2.8, far: sm(.9, 1.5, c) * (1 - sm(4, 4.8, c)) * .8 } : { demo: 0, go: 5.8 * k, k, y: slot === 3 ? -1.15 : what === 'cape' ? -2.1 : -.6, far: slot === 3 ? k : 0 }; },
     // 這位球員穿了會動的東西嗎？有就在骨架後面多接六根
     rig(wear, rest, d) { const o = {}; let any = false; for (const id of wear || []) { const r = RIG[id]; if (!r) continue; const L = r.e ? r.e(d) : r.b; L.forEach((v, i) => { o[(r.e ? 'e' : 'b') + i] = v; any = true; }); } if (!any) return null; return BONES.map(n => { const v = o[n], up = n[0] === 'e' ? 'head' : v && v[3] || 'chest', u = v && v[3] ? o[v[3]] : rest[up], k = up === 'head' ? 1 / 1.13 : 1; return [n, up, v ? (v[0] - u[0]) * k : 0, v ? (v[1] - u[1]) * k : 0, v ? (v[2] - u[2]) * k : 0]; }); },
-    make: (b, wear) => { b.gw = wear || []; const id = (wear || [])[2] === 'iwings' ? 'wings' : (wear || [])[2], m = { id: RIG[id] && RIG[id].b ? id : '', ear: (wear || [])[0] === 'bunny', neon: (wear || [])[3] === 'neon' || (wear || [])[3] === 'ice', cold: (wear || [])[3] === 'ice', a: {}, t: Math.random() * 9, age: 0, n: 0, open: 0 }; return b.mv = m.id || m.ear || m.neon ? m : null; },
+    make: (b, wear) => { b.gw = wear || []; const id = ({ iwings: 'wings', fcloak: 'cape' })[(wear || [])[2]] || (wear || [])[2], m = { id: RIG[id] && RIG[id].b ? id : '', ear: (wear || [])[0] === 'bunny', neon: ['neon', 'ice', 'freya'].includes((wear || [])[3]), cold: (wear || [])[3] === 'ice', frey: (wear || [])[3] === 'freya', a: {}, t: Math.random() * 9, age: 0, n: 0, open: 0 }; return b.mv = m.id || m.ear || m.neon ? m : null; },
     step(b, dt, s) {
       const m = b.mv; if (!m || !(dt > 0)) return; const R = b.root, P = R.position, yaw = R.rotation.y, c = b.cur, k = Y.K, A = m.a; m.age += dt; dt = Math.min(dt, .1); m.t += dt;
       // 速度自己從位置量，這樣上籃、灌籃、被撞開都算得到。瞬間移動就重來
@@ -59,7 +59,7 @@
 
   // ---------- 霓虹光帶 ----------
   // 記住腳跟剛剛走過的路，連成一條永遠面向鏡頭的帶子，越舊越細越淡
-  const V = new THREE.Vector3(), COL = [G.lin ? G.lin('#12c8ff') : new THREE.Color('#12c8ff'), G.lin ? G.lin('#ff2ac4') : new THREE.Color('#ff2ac4')], HEEL = [new THREE.Vector3(.004, -.055, -.07), new THREE.Vector3(-.004, -.055, -.07)], LIFE = .42, ICE = ['#7fe0ff', '#dff6ff'].map(c => G.lin ? G.lin(c) : new THREE.Color(c)); // 冰刃戰靴的冰痕
+  const V = new THREE.Vector3(), COL = [G.lin ? G.lin('#12c8ff') : new THREE.Color('#12c8ff'), G.lin ? G.lin('#ff2ac4') : new THREE.Color('#ff2ac4')], HEEL = [new THREE.Vector3(.004, -.055, -.07), new THREE.Vector3(-.004, -.055, -.07)], LIFE = .42, FRE = ['#7dffe0', '#a98aff'].map(c => G.lin ? G.lin(c) : new THREE.Color(c)), ICE = ['#7fe0ff', '#dff6ff'].map(c => G.lin ? G.lin(c) : new THREE.Color(c)); // 冰刃戰靴的冰痕
   const trail = (b, m, dt, s, v, sn, cs) => {
     const par = b.root.parent; if (!Y.cam || par !== Y.scene) return; let t = m.tr; const N = G.q.low ? 32 : 56;
     if (!t) { const g = new THREE.BufferGeometry(), I = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 4 * 4), 4)); for (let f = 0; f < 2; f++) for (let i = 0; i < N - 1; i++) { const a = (f * N + i) * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setIndex(I); const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); o.frustumCulled = false; o.renderOrder = 3; t = m.tr = { o, L: [[], []], n: 0 }; }
@@ -68,7 +68,7 @@
       const h = t.L[f], bo = b.bones[n]; bo.updateWorldMatrix(true, false); V.copy(HEEL[f]).applyMatrix4(bo.matrixWorld); for (const p of h) { p[3] += dt; p[0] -= sn * wind; p[2] -= cs * wind; } while (h.length && (h[h.length - 1][3] > LIFE || h.length > N / 2 - 1)) h.pop(); const z = h[0], z1 = h[1]; if (z && z1 && Math.hypot(z[0] - z1[0], z[1] - z1[1], z[2] - z1[2]) < (G.q.low ? .07 : .04)) { z[0] = V.x; z[1] = V.y; z[2] = V.z; z[3] = 0; z[4] = pw; } else h.unshift([V.x, V.y, V.z, 0, pw]);
       // 兩點中間補一個彎過去的點，手機掉格時也不會折一角一角的
       const H = []; for (let i = 0; i < h.length; i++) { const b1 = h[i], b2 = h[i + 1]; H.push(b1); if (!b2) break; const a0 = h[i - 1] || b1, a3 = h[i + 2] || b2; H.push(b1.map((x, k) => k < 3 ? (x + b2[k]) * .5625 - (a0[k] + a3[k]) * .0625 : (x + b2[k]) / 2)); }
-      const E = H.length - 1; for (let i = 0; i < N; i++) { const q = H[Math.min(i, E)], a = H[Math.max(0, Math.min(i, E) - 1)], c = H[Math.min(i + 1, E)], j = (f * N + i) * 2, tx = a[0] - c[0], ty = a[1] - c[1], tz = a[2] - c[2], ex = cam.x - q[0], ey = cam.y - q[1], ez = cam.z - q[2]; let nx = ty * ez - tz * ey, ny = tz * ex - tx * ez, nz = tx * ey - ty * ex; const l = Math.hypot(nx, ny, nz) || 1, u = i <= E ? 1 - q[3] / LIFE : 0, r = wide * (.3 + .7 * u) * .5 / l; nx *= r; ny *= r; nz *= r; P.setXYZ(j, q[0] + nx, Math.max(.012, q[1] + ny), q[2] + nz); P.setXYZ(j + 1, q[0] - nx, Math.max(.012, q[1] - ny), q[2] - nz); const e = G.q.low ? 1.1 : 1.7, al = Math.min(1, u * 1.5) * u * q[4] * .95, k = (m.cold ? ICE : COL)[f]; K.setXYZW(j, k.r * e, k.g * e, k.b * e, al); K.setXYZW(j + 1, k.r * e, k.g * e, k.b * e, al); }
+      const E = H.length - 1; for (let i = 0; i < N; i++) { const q = H[Math.min(i, E)], a = H[Math.max(0, Math.min(i, E) - 1)], c = H[Math.min(i + 1, E)], j = (f * N + i) * 2, tx = a[0] - c[0], ty = a[1] - c[1], tz = a[2] - c[2], ex = cam.x - q[0], ey = cam.y - q[1], ez = cam.z - q[2]; let nx = ty * ez - tz * ey, ny = tz * ex - tx * ez, nz = tx * ey - ty * ex; const l = Math.hypot(nx, ny, nz) || 1, u = i <= E ? 1 - q[3] / LIFE : 0, r = wide * (.3 + .7 * u) * .5 / l; nx *= r; ny *= r; nz *= r; P.setXYZ(j, q[0] + nx, Math.max(.012, q[1] + ny), q[2] + nz); P.setXYZ(j + 1, q[0] - nx, Math.max(.012, q[1] - ny), q[2] - nz); const e = G.q.low ? 1.1 : 1.7, al = Math.min(1, u * 1.5) * u * q[4] * .95, k = (m.frey ? FRE : m.cold ? ICE : COL)[f]; K.setXYZW(j, k.r * e, k.g * e, k.b * e, al); K.setXYZW(j + 1, k.r * e, k.g * e, k.b * e, al); }
     }); P.needsUpdate = K.needsUpdate = true;
   };
 }

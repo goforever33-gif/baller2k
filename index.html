@@ -34,9 +34,18 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
     <div class="row"><span>比賽</span><div class="seg" id="sLen" role="radiogroup" aria-label="怎麼分勝負"><button role="radio">11 分</button><button role="radio">21 分</button><button role="radio">三分鐘</button></div></div>
     <p id="hRec"></p>
     <div class="pg"><button id="bPlay" class="go">開始比賽</button><button id="bGacha">抽卡<small id="bTk" hidden></small></button></div>
-    <div class="two"><button id="bSquad">編隊</button><button id="bTeam">角色<small id="bCard" hidden>選擇卡</small></button><button id="bKit">隊服</button><button id="bShop">商店</button>
-<button id="bGym">訓練場</button><button id="bPvp">兩人對戰<small id="bFr" hidden></small></button></div>
-    <div class="three"><button id="bAch">成就</button><button id="bOpt">球場</button><button id="bTut">教學</button><button id="bSet">設定</button><button id="bNews">公告</button><button id="bFull" data-full>全螢幕</button></div>
+    <div id="hub"><button data-hub="team" aria-expanded="false"><b>球隊</b><em>編隊、角色、商店</em><small hidden></small></button><button data-hub="play" aria-expanded="false"><b>玩法</b><em>訓練、對戰、教學</em><small hidden></small></button><button data-hub="more" aria-expanded="false"><b>更多</b><em>成就、公告、設定</em><small hidden></small></button></div>
+    <div class="hgrp" id="hg-team" role="group" aria-label="球隊" hidden><div class="hgt"><button class="hbk" type="button">返回</button><h2>球隊</h2></div><div class="hgrid"><button id="bSquad"><b>編隊</b><em>選誰上場</em></button>
+<button id="bTeam"><b>角色</b><em>看能力和招式</em><small id="bCard" hidden>選擇卡</small></button>
+<button id="bKit"><b>隊服</b><em>換球衣顏色</em></button>
+<button id="bShop"><b>商店</b><em>衣服、鞋子、籃球</em></button></div></div>
+    <div class="hgrp" id="hg-play" role="group" aria-label="玩法" hidden><div class="hgt"><button class="hbk" type="button">返回</button><h2>玩法</h2></div><div class="hgrid"><button id="bGym"><b>訓練場</b><em>自由練習</em></button>
+<button id="bPvp"><b>兩人對戰</b><em>和朋友連線</em><small id="bFr" hidden></small></button>
+<button id="bTut"><b>教學</b><em>學操作和招式</em></button></div></div>
+    <div class="hgrp" id="hg-more" role="group" aria-label="更多" hidden><div class="hgt"><button class="hbk" type="button">返回</button><h2>更多</h2></div><div class="hgrid"><button id="bAch"><b>成就</b><em>解鎖角色、進度碼</em></button>
+<button id="bNews"><b>公告</b><em>最近更新</em></button>
+<button id="bOpt"><b>球場</b><em>換場地和音樂</em></button>
+<button id="bSet"><b>設定</b><em>聲音、畫質、按鍵</em></button></div></div>
   </section>
 </main>
 
@@ -89,7 +98,7 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 
 <section id="shop" class="scr side" hidden aria-label="商店">
   <div class="panel"><div class="top"><h2>商店</h2><b id="sCoin" class="coin" aria-label="代幣">0</b><button class="x" data-back>完成</button></div>
-    <button id="sSel"></button><button id="sSet"></button>
+    <button id="sSel"></button><div id="sSets"><button id="sSet"></button><button id="sSetF"></button></div>
     <div id="sWho" class="slots" role="radiogroup" aria-label="幫誰換"></div>
     <div class="rt"><div class="seg" id="sSlot" role="radiogroup" aria-label="種類"><button role="radio">帽子</button><button role="radio">眼鏡</button><button role="radio">身上</button><button role="radio">球鞋</button><button role="radio">手部</button><button role="radio">慶祝</button><button role="radio">籃球</button></div>
     <div id="sGrid" role="radiogroup" aria-label="商品"></div></div>
@@ -98,16 +107,14 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
   </div>
 </section>
 
-<section id="gacha" class="scr side" hidden aria-label="抽卡">
-  <div class="panel"><div class="top"><h2>抽卡</h2><b id="qCn" class="coin" aria-label="代幣">0</b><b id="qTk" class="tk" aria-label="抽獎券">0</b><button class="x" data-back>完成</button></div>
-    <div id="qLim" role="radiogroup" aria-label="抽哪一池"></div>
-    <p id="qPity"></p>
-    <div class="qb"><button id="q1" class="go">抽一次<small></small></button><button id="q10" class="go">十連抽<small></small></button></div>
-    <div id="qSoon"></div>
-    <p id="qGift"></p>
-    <div class="qs"><button id="qCode">輸入兌換碼</button><button id="qBuy"></button><button id="qBuy10"></button><button id="qRate" aria-expanded="false" aria-controls="qInfo">機率說明</button></div>
-    <div id="qInfo" hidden></div>
-  </div>
+<section id="gacha" class="scr" hidden aria-label="抽卡">
+  <div class="gtop"><h2>抽卡</h2><button id="qCode">兌換碼</button><button id="qGet" aria-expanded="false" aria-controls="qMore">代幣換券</button><b id="qCn" class="coin" aria-label="代幣">0</b><b id="qTk" class="tk" aria-label="抽獎券">0</b><button class="x" data-back>完成</button></div>
+  <div id="qLim" role="radiogroup" aria-label="選角色"></div>
+  <div id="gpage" aria-live="polite"></div>
+  <div class="gbar"><button id="qRate" aria-expanded="false" aria-controls="qInfo">機率說明</button><button id="qDex">數據和招式</button><button id="qTry">角色試用</button><div id="qSoon"></div>
+    <div class="qb"><button id="q1">抽一次<small></small></button><button id="q10">十連抽<small></small></button></div></div>
+  <div id="qMore" class="gpop" hidden><button id="qBuy"></button><button id="qBuy10"></button></div>
+  <div id="qInfo" class="gpop" hidden></div>
 </section>
 
 <section id="gift" class="scr" hidden aria-label="聖誕倒數禮物">
@@ -307,6 +314,7 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/wear.js"></script>
 <script src="js/goods.js"></script>
 <script src="js/icegear.js"></script>
+<script src="js/freyagear.js"></script>
 <script src="js/sway.js"></script>
 
 <script src="js/cloud.js"></script>
@@ -323,8 +331,9 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/venue.js"></script>
 <script src="js/places.js"></script>
 <script src="js/luna3d.js"></script>
+<script src="js/aura3d.js"></script>
 <script src="js/anime.js"></script>
-<script src="js/body3d.js"></script><script src="js/body3.js"></script><script src="js/baller.js"></script>
+<script src="js/body3d.js"></script><script src="js/body3.js"></script><script src="js/aurav53-num.js"></script><script src="js/baller.js"></script>
 <script src="js/art.js"></script>
 <script src="js/emblem.js"></script><script src="js/titan.js"></script>
 <script src="js/fx.js"></script>
@@ -334,6 +343,10 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/frostmat.js"></script>
 <script src="js/frostfx.js"></script>
 <script src="js/iceball.js"></script>
+<script src="js/aurora.js"></script>
+<script src="js/opal.js"></script>
+<script src="js/opalfx.js"></script>
+<script src="js/auroraball.js"></script>
 <script src="js/sigfx.js"></script>
 <script src="js/gearfx.js"></script>
 <script src="js/input.js"></script>
@@ -346,11 +359,20 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/gift.js"></script>
 <script src="js/film.js"></script>
 <script src="js/ruika.js"></script>
+<script src="js/aura.js"></script>
+<script src="js/aurav3.js"></script>
+<script src="js/aurav3-film.js"></script>
+<script src="js/aurav3-look.js"></script>
+<script src="js/aurav3-fx.js"></script>
+<script src="js/aurav3-love.js"></script>
 <script src="js/epic.js"></script>
 <script src="js/star.js"></script>
 <script src="js/pin.js"></script>
 <script src="js/pull.js"></script>
+<script src="js/aurav53-host.js"></script>
+<script src="js/gpage.js"></script>
 <script src="js/gacha.js"></script>
+<script src="js/hub.js"></script>
 <script src="js/tut.js"></script>
 <script src="js/prof.js"></script>
 <script src="js/news.js"></script>
@@ -359,5 +381,6 @@ body.rot{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);-
 <script src="js/main.js"></script>
 <script src="js/balls.js" async></script>
 <script src="js/goods-art.js" async></script>
+<script src="js/freya-art.js" async onerror="G.FREYA={};G.goods.on()"></script>
 </body>
 </html>

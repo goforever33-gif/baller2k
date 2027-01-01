@@ -11,6 +11,8 @@
     { id: 'black', s: 3, n: '黑魂', p: 60, c: ['#1a1726', '#3a3450', '#0c0a14'] }, { id: 'flame', s: 3, n: '火焰紅', p: 90, c: ['#e8281e', '#ffb42a', '#fff3e0'] }, { id: 'mint', s: 3, n: '薄荷', p: 90, c: ['#8af0cc', '#ffffff', '#ff7ab8'] }, { id: 'volt', s: 3, n: '電光黃', p: 150, c: ['#d8ff2a', '#1a1726', '#1a1726'], k: 1.25 }, { id: 'neon', s: 3, n: '霓虹底', p: 380, c: ['#2a1a5a', '#ff4ad0', '#3af0ff'], g: 2.2 }, { id: 'midas', s: 3, n: '黃金戰靴', p: 650, c: ['#ffc42e', '#fff0a8', '#ffde6a'], k: 1.3 },
     // RUIKA 冰霜套裝（模型在 icegear.js）：四件合計 2027，剛好是 newyearruika 送的代幣
     { id: 'icrown', s: 0, n: '霜華冰冠', p: 560, set: 'ice' }, { id: 'ivisor', s: 1, n: '霜花鏡框', p: 367, set: 'ice' }, { id: 'iwings', s: 2, n: '冰晶之翼', p: 700, back: 1, set: 'ice' }, { id: 'ice', s: 3, n: '冰刃戰靴', p: 400, set: 'ice', c: ['#e6f4ff', '#7fc4f4', '#d8f2ff'] },
+    // AURA 芙蕾雅極光套裝（模型在 freya-art.js）：定價比照冰霜套裝，四件合計 2027；盧恩臂環單買
+    { id: 'fcrown', s: 0, n: '女武神羽冠', p: 560, set: 'freya' }, { id: 'ftear', s: 1, n: '星淚眼飾', p: 367, set: 'freya' }, { id: 'fcloak', s: 2, n: '獵鷹羽衣', p: 700, back: 1, set: 'freya' }, { id: 'freya', s: 3, n: '彩虹橋戰靴', p: 400, set: 'freya', c: ['#f6f8ff', '#ffd49a', '#7dffe0'] }, { id: 'frune', s: 4, n: '盧恩誓約臂環', p: 520 },
     // 手部（模型在 icegear.js）。冰鑽手鍊單買，不算在 2027 的四件套裡
     { id: 'wband', s: 4, n: '毛巾護腕', p: 80 }, { id: 'bangle', s: 4, n: '金手環', p: 320 }, { id: 'idrill', s: 4, n: '冰鑽手鍊', p: 520 }
   ];
@@ -32,7 +34,7 @@
   ];
   const BB = {}; G.BALLS.forEach(b => { BB[b.id] = b; }); G.ball = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(BB, id) ? BB[id] : null; G.okBall = (id, own) => G.ball(id) && (!own || own.includes(id)) ? id : ''; 
   // 首週半價：12/29 到 1/4。餘額是「賺過的減掉定價」，所以半價買的人另外記一筆退回的差額（id 加 _h，價格是負的），折扣結束也不會倒扣
-  const SALE = [20261229, 20270104]; G.onSale = w => !!w && w.set === 'ice' && G.today() >= SALE[0] && G.today() <= SALE[1]; G.cost = w => G.onSale(w) ? Math.floor(w.p / 2) : w.p; G.ICESET = G.WEAR.filter(w => w.set === 'ice'); const OFF = G.ICESET.map(w => ({ id: w.id + '_h', of: w.id, p: Math.floor(w.p / 2) - w.p }));
+  const SALE = [20261229, 20270104]; G.onSale = w => !!w && w.set === 'ice' && G.today() >= SALE[0] && G.today() <= SALE[1]; G.cost = w => G.onSale(w) ? Math.floor(w.p / 2) : w.p; G.ICESET = G.WEAR.filter(w => w.set === 'ice'); G.FREYASET = G.WEAR.filter(w => w.set === 'freya'); const OFF = G.ICESET.map(w => ({ id: w.id + '_h', of: w.id, p: Math.floor(w.p / 2) - w.p }));
   G.GOODS = [...G.WEAR, ...G.CELS, ...G.BALLS, ...OFF]; // 所有用代幣買的東西
 
   // 代幣：只算自己操控時做到的事。m 是這一場的紀錄，回傳每一項給多少
