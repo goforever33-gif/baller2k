@@ -109,7 +109,7 @@ m.stat.t, o.stat.t); up(m.stat.b, o.stat.b); G.MAS.mix(m, o);
 // 抽卡：每隻限定角色一個池，保底次數共用。pity 是小保底（必出五星，一半是限定），big 是大保底（必中該池限定），card 是抽幾次可以換一張限定選擇卡。
 // price 是代幣換券的價錢，refund 是滿級後又抽到時送的代幣。兌換碼只能往後加，不能改順序。以後出新的限定角色，在 roster.js 加上 lim: 1 就會多一池、選擇卡也換得到
 G.GACHA = { p5: .025, p4: .2, lim: .5, pity: 40, big: 70, card: 200, price: 30, refund: { 3: 5, 4: 15, 5: 60 } }; // 打一場 21 分，簡單約 25 代幣、普通 50、困難 65、傳說 90。餘額是用 price 乘換過的張數扣的，上線後改 price 會動到大家的餘額
-G.CODES = { BALLER100: 100, XMAS2026: 20, HAPPY2027: 20, SHARK: 10, AEGIS: 10, NEWYEARRUIKA: 100, BALLER3000: 0 }; G.CODEC = { NEWYEARRUIKA: 2027, BALLER3000: 3000 }; /* 除了券還送代幣的碼 */ G.SHOWN = ['BALLER100']; // SHOWN 是抽卡頁會直接秀出來的碼，其他的由使用者自己公布
+G.CODES = { BALLER100: 100, XMAS2026: 20, HAPPY2027: 20, SHARK: 10, AEGIS: 10, NEWYEARRUIKA: 100, BALLER3000: 0, AURAFARMING: 50 }; G.CODEC = { NEWYEARRUIKA: 2027, BALLER3000: 3000, AURAFARMING: 999 }; /* 除了券還送代幣的碼 */ G.SHOWN = ['BALLER100']; // SHOWN 是抽卡頁會直接秀出來的碼，其他的由使用者自己公布
 // 聖誕倒數禮物。存檔的 xg 是「哪一天拆到第幾種」，券和代幣用加的算，兩台裝置合併才不會重複送。GIFTS 只能往後加，不能改順序。w 是多常出現
 G.GIFTS = [{ k: 't', n: 1, w: 26 }, { k: 't', n: 2, w: 24 }, { k: 't', n: 3, w: 14 }, { k: 'c', n: 40, w: 18 }, { k: 'c', n: 80, w: 12 }, { k: 't', n: 10, w: 6 }, { k: 'b', w: 0 }]; G.GIFTBALL = 4; // 最晚第幾盒一定有籃球
 G.today = () => { const d = new Date(); return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(); };

@@ -1,7 +1,7 @@
 'use strict';
 // 公告：首頁的「公告」。要發新公告時改 PAGES。只寫玩家用得到的：有什麼新東西、怎麼用、去哪裡；不寫沒變的數值、測試結果、做法。再把 ID 改一個字，首頁就會再亮一次「新」、打開遊戲時自動跳出來一次
 {
-  const ID = '0101b';
+  const ID = '0101c';
   const SIGS = [ // 專屬運球：角色、做了會怎樣
     ['echo', '留下一個假的自己，人往另一邊走'],
     ['lane', '假裝傳球，騙對手轉頭'],
@@ -49,6 +49,8 @@
     const icons = () => { const w = el('div', 'skw'); for (const id of ['lunar', 'charge', 'dragon', 'eclipse', 'rebirth', 'meteor']) { const i = new Image(); i.src = G.skillImg(id, 1); i.alt = ''; w.append(i); } return w; };
     const PAGES = [
       ['最新', () => [
+        card('兌換碼 AURAFARMING', '到抽卡頁按「兌換碼」，可以拿 50 張抽獎券和 999 代幣。', '去抽卡', to(gacha)),
+        card('AURA 登場', '新的限定角色，有自己的五星演出、大招和專屬運球「極光垂幕」。點上面的「AURA」看介紹。', '去抽卡', to(gacha)),
         card('新的抽卡頁', '左邊選角色，一個人一頁，看得到他本人。', '去抽卡', to(gacha)),
         card('首頁變清爽了', '按鍵收成「球隊、玩法、更多」三類，點進去就找得到。Aegis 已經下架，抽到的人可以繼續用。'),
         ...(touch() ? [card('搖桿可以自己調了', '到設定頁選大小、靈敏度，也能固定在同一個位置。搖桿偶爾卡住的問題也修好了。', '去設定', () => $('bSet').click())] : []),
@@ -62,6 +64,7 @@
       ['AURA', () => [
         card('限定角色 AURA', '大招「芙蕾雅的誓約」讓全隊投得更準。搶到籃板或蓋到火鍋，祝福會再延長。', '去抽卡', to(gacha)),
         card('專屬運球「極光垂幕」', '球往上畫出一道極光，對手抬頭看時，她壓低從旁邊衝過去。', '去練專屬運球', to(learn)),
+        card('兌換碼 AURAFARMING', '到抽卡頁按「兌換碼」，可以拿 50 張抽獎券和 999 代幣。'),
         card('極光籃球', '有 AURA 就送。她拿到球，球就會變成極光。'),
         card('芙蕾雅套裝', '商店有新的極光套裝，每個角色都能穿。', '去商店', to(shop))]],
       ['RUIKA', () => { const sum = G.ICESET.reduce((n, w) => n + G.cost(w), 0); return [
