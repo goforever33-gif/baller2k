@@ -1,7 +1,7 @@
 'use strict';
 // 公告：首頁的「公告」。要發新公告時改 PAGES。只寫玩家用得到的：有什麼新東西、怎麼用、去哪裡；不寫沒變的數值、測試結果、做法。再把 ID 改一個字，首頁就會再亮一次「新」、打開遊戲時自動跳出來一次
 {
-  const ID = '0101c';
+  const ID = '0102a';
   const SIGS = [ // 專屬運球：角色、做了會怎樣
     ['echo', '留下一個假的自己，人往另一邊走'],
     ['lane', '假裝傳球，騙對手轉頭'],
@@ -37,7 +37,7 @@
     ['noel', '球從頭上甩過去，騙對手先跳']];
   G.SIGTX = Object.fromEntries(SIGS);
   G.News = X => {
-    const { $, mem, face, secret, unlocked, go, touch, learn, lessons, squad, ui, gacha, shop, prof } = X, set = mem.set;
+    const { $, mem, face, secret, unlocked, go, touch, learn, lessons, ui, gacha, shop, prof } = X, set = mem.set;
     const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; };
     const row = ([id, d], i) => {
       const c = G.char(id), hid = secret(c), m = G.SIG[id], r = el('li'), im = el('b', 'fc', hid ? '？' : null), t = el('div'), h = el('b', '', hid ? '秘密角色' : c.name); if (!hid) setTimeout(() => { im.style.backgroundImage = `url("${face(id)}")`; }, 40 + i * 40);
@@ -46,21 +46,15 @@
     // 一張卡：標題、說明、（圖）、（按鈕）
     const card = (h, p, btn, act, pic) => { const c = el('section'); c.append(el('h3', '', h), el('p', '', p)); if (pic) c.append(pic); if (btn) { const b = el('button', 'go sm', btn); b.onclick = act; c.append(b); } return c; };
     const to = f => () => { ui(); f(); };
-    const icons = () => { const w = el('div', 'skw'); for (const id of ['lunar', 'charge', 'dragon', 'eclipse', 'rebirth', 'meteor']) { const i = new Image(); i.src = G.skillImg(id, 1); i.alt = ''; w.append(i); } return w; };
     const PAGES = [
       ['最新', () => [
+        card('數據分開看', '個人頁可以選難度，簡單到傳說各看各的，跟玩家對戰也有自己的數據。', '去個人頁', to(prof)),
         card('兌換碼 AURAFARMING', '到抽卡頁按「兌換碼」，可以拿 50 張抽獎券和 999 代幣。', '去抽卡', to(gacha)),
         card('AURA 登場', '新的限定角色，有自己的五星演出、大招和專屬運球「極光垂幕」。點上面的「AURA」看介紹。', '去抽卡', to(gacha)),
         card('新的抽卡頁', '左邊選角色，一個人一頁，看得到他本人。', '去抽卡', to(gacha)),
         card('首頁變清爽了', '按鍵收成「球隊、玩法、更多」三類，點進去就找得到。Aegis 已經下架，抽到的人可以繼續用。'),
         ...(touch() ? [card('搖桿可以自己調了', '到設定頁選大小、靈敏度，也能固定在同一個位置。搖桿偶爾卡住的問題也修好了。', '去設定', () => $('bSet').click())] : []),
-        card('你有自己的 UID 了', `你的 UID 是 ${G.uid.show(mem.uid)}。在首頁角落和個人頁都看得到。要換手機，先到成就頁複製進度碼，到新手機一打開就輸入，UID 會一起搬過去。`, '去個人頁', to(prof)),
-        card('新的個人頁', '看你的對戰紀錄、每個角色的命中率。角色打越多場，熟練度越高，升級就送代幣。', '去個人頁', to(prof)),
-        card('又有 8 招大招會動了', 'RUIKA 的巨大冰花、Frost 的雪花、Lava 的火山、Crate 的開山、Ripple 的水滴、Alex 的蓮花、Kevin 的漩渦、Harbor 的帆船。一共 20 招了。'),
-        card('技能換上新圖和新名字', '月亮、猛牛、巨鯊，一看就認得。名字也換了，像「蠻牛揚塵」「月照千里」。', '去角色頁', () => $('bTeam').click(), icons()),
-        card('投籃和罰球動作更新', '投籃改成單手出手，更像真的球員。'),
-        card('新的編隊頁', '可以存三隊，隨時換。也能一鍵排出最強的三個人。', '去編隊', to(squad)),
-        card('新的手部裝備', '商店多了護腕、手環和冰鑽手鍊。', '去商店', to(shop))]],
+        card('你有自己的 UID 了', `你的 UID 是 ${G.uid.show(mem.uid)}。在首頁角落和個人頁都看得到。要換手機，先到成就頁複製進度碼，到新手機一打開就輸入，UID 會一起搬過去。`, '去個人頁', to(prof))]],
       ['AURA', () => [
         card('限定角色 AURA', '大招「芙蕾雅的誓約」讓全隊投得更準。搶到籃板或蓋到火鍋，祝福會再延長。', '去抽卡', to(gacha)),
         card('專屬運球「極光垂幕」', '球往上畫出一道極光，對手抬頭看時，她壓低從旁邊衝過去。', '去練專屬運球', to(learn)),
